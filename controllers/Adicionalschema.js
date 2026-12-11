@@ -1,5 +1,3 @@
-
-var mongoose = require('mongoose');
 const mongoose = require('mongoose');
 
 const Schemadeadicional = new mongoose.Schema({
