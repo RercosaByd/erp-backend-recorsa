@@ -17,11 +17,8 @@ const CONDICIONES_DIAS = {
   "5": 90,
 }; 
 const Inventariosede = require('./controllers/InventoryItemschema'); 
-<<<<<<< HEAD
 const Cliente = require('./controllers/Clienteschema'); 
-=======
 const Cliente = require('./controllers/Clienteschema');
->>>>>>> bdf0734b23328cccbdbdf17c6ce88368545faa2b
 const Adicional = require('./controllers/Adicionalschema');
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
