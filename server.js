@@ -17,7 +17,6 @@ const CONDICIONES_DIAS = {
   "5": 90,
 }; 
 const Inventariosede = require('./controllers/InventoryItemschema'); 
-const Cliente = require('./controllers/Clienteschema'); 
 const Cliente = require('./controllers/Clienteschema');
 const Adicional = require('./controllers/Adicionalschema');
 app.use(cors());
