@@ -17,7 +17,7 @@ const CONDICIONES_DIAS = {
   "5": 90,
 }; 
 const Inventariosede = require('./controllers/InventoryItemschema'); 
-const Cliente = require('./controllers/Clienteschema');
+const Cliente = require('./controllers/Clienteschema'); 
 const Adicional = require('./controllers/Adicionalschema');
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -134,6 +134,8 @@ const empresaSchema = new mongoose.Schema({
 
 const EmpresaConfig = mongoose.model('EmpresaConfig', empresaSchema);
 
+
+
 const bienesSchema = new mongoose.Schema({
   codigobienes: { type: String },
   descripbienes: { type: String }
@@ -168,7 +170,9 @@ var SchemadelVendedor = new Vendedorschema({
    emailvende: { type : String },
    ventasvende: { type : Number }
 });
+
 const Vendedor = mongoose.model('Vendedor', SchemadelVendedor);
+
 
 const Schemaheadcotiza = new mongoose.Schema({
   nocotiza: { type: String },
@@ -8778,7 +8782,6 @@ app.get('/api/ventas/formapago/:codigo', async (req, res) => {
   }
 });
 
-<<<<<<< HEAD
 app.get('/api/reportes/itbms', async (req, res) => {
   const { mes } = req.query;                     // "2026-01"
   const [year, month] = mes.split('-').map(Number);
@@ -8857,8 +8860,6 @@ app.get('/api/reportes/itbms', async (req, res) => {
   });
 });
 
-=======
->>>>>>> bdf0734b23328cccbdbdf17c6ce88368545faa2b
 // ============================================================================
 // 🔥 INICIALIZACIÓN DEL SERVIDOR
 // ============================================================================
