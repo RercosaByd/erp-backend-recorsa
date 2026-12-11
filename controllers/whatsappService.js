@@ -7,7 +7,12 @@ const mongoose = require('mongoose'); // 👈 AGREGA ESTA LÍNEA
 const Conversacion = require('./Conversacionschema');
 const Cliente = require('./Clienteschema');
 const InventoryItem = require('./InventoryItemschema'); 
+<<<<<<< HEAD
 const Adicional = require('./Adicionalschema'); // ✅ AGREGAR ESTA LÍNEA
+=======
+const Adicional = require('./Adicionalschema');
+
+>>>>>>> bdf0734b23328cccbdbdf17c6ce88368545faa2b
 
 class WhatsAppService {
   constructor() {

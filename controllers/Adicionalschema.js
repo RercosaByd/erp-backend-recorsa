@@ -1,4 +1,9 @@
+<<<<<<< HEAD
 var mongoose = require('mongoose');
+=======
+
+const mongoose = require('mongoose');
+>>>>>>> bdf0734b23328cccbdbdf17c6ce88368545faa2b
 
 const Schemadeadicional = new mongoose.Schema({
   costomensual: { type: Number },
