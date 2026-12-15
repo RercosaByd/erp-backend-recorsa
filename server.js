@@ -2,53 +2,19 @@ const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 require('dotenv').config();
-const multer = require('multer');
+
 const app = express();
-const path = require('path'); // 👈 ADD THIS LINE
-const dayjs = require("dayjs");
-const utc     = require("dayjs/plugin/utc");
-const timezone = require("dayjs/plugin/timezone");   // needed if you ever use .tz()
-dayjs.extend(utc);
-dayjs.extend(timezone);
-const CONDICIONES_DIAS = {
-  "2": 30,
-  "3": 45,
-  "4": 60,
-  "5": 90,
-}; 
-const Inventariosede = require('./controllers/InventoryItemschema'); 
-const Cliente = require('./controllers/Clienteschema'); 
-const Adicional = require('./controllers/Adicionalschema');
+
+// 🔹 Middlewares
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true })); 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); 
-
-// ============================================================================
-// 🔹 RUTAS: WHATSAPP ARM (registradas directamente en app)
-// ============================================================================
-// const whatsappController = require('./controllers/whatsapp');
-// whatsappController(app);  // ← Esto registra todas las rutas /api/whatsapp/* 
-
-app.use((err, req, res, next) => {
-    console.error("❌ Error no manejado:", err);
-    res.status(500).json({
-        success: false,
-        message: "Error interno del servidor",
-        error: process.env.NODE_ENV === 'development' ? err.message : undefined
-    });
-});
+app.use(express.urlencoded({ extended: true }));
 
 // Configuración
 const ITBMS_PORCENTAJE = parseFloat(process.env.COTIZACION_PORCENTAJE_ITBMS) || 7;
 const VALIDEZ_DEFAULT = parseInt(process.env.COTIZACION_DIAS_VALIDEZ_DEFAULT) || 5;
 const CLIENTE_LIMIT = parseInt(process.env.CLIENTE_BUSQUEDA_LIMIT) || 200;
 const BULK_LIMIT = parseInt(process.env.CLIENTE_BULK_LIMIT) || 1000;
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage: storage,
-  limits: { fileSize: 15 * 1024 * 1024 }
-});
 
 // ============================================================================
 // 🔥 CONEXIÓN A MONGODB ATLAS
@@ -67,25 +33,14 @@ const Dashboard = mongoose.model("Dashboard", {
   ventasAyer: Number,
   facturasAyer: Number,
   ventasMes: Number,
-  ventasAnio: Number,
-  metadia : Number,
   mesactual: Number,
   crecimiento: Number,
   cotizacionesTotal: Number,
   cotizacionesConvertidas: Number,
-  foliosdisponibles: Number,
   cotizacionesNoConvertidas: Number,
   porcentajeConversion: Number,
   totalCotizado: Number,
-  totalConvertido: Number,
-  lastUpdated: String,
-  ventasMensuales:[Number],
-
-    // ✅ NEW: Cotizaciones per month (Index 0 = Ene, Index 11 = Dic)
-  cotizacionesEmitidasMes: [Number],
-  cotizacionesConvertidasMes: [Number],
-  cotizacionesTotalDolarMes: [Number],
-  cotizacionesConvertidoDolarMes: [Number],
+  totalConvertido: Number
 });
 
 const empresaSchema = new mongoose.Schema({
@@ -134,7 +89,112 @@ const empresaSchema = new mongoose.Schema({
 
 const EmpresaConfig = mongoose.model('EmpresaConfig', empresaSchema);
 
+const Schemadelinventariosede = new mongoose.Schema({
+  idinventario: { type: String, required: true },
+  inventarionombre: { type: String, uppercase: true },
+  categoria: { type: String, uppercase: true },
+  subcategoria: { type: String, uppercase: true },
+  marca: { type: String, uppercase: true },
+  modelo: { type: String, uppercase: true },
+  cantidispo: { type: Number },
+  existenciamin: { type: Number },
+  precio1: { type: Number },
+  precio2: { type: Number },
+  precio3: { type: Number },
+  precio4: { type: Number },
+  costo1: { type: Number },
+  costo2: { type: Number },
+  costoadicional: { type: Number },
+  cantipormayor: { type: Number },
+  tipoempaque: { type: String },
+  empaque: { type: String },
+  unidad: { type: String },
+  impuesto1: { type: Number },
+  impuesto2: { type: Number },
+  impuesto3: { type: Number },
+  codtasaisc: { type: String },
+  tasaisc: { type: String },
+  pormayor : { type : Number },
+  comisionvendedor: { type: Number },
+  tipoproducto: { type: String },
+  tipoempresa: { type: String },
+  fechaexpiracion: { type: String },
+  codigoprodproveedor: { type: String },
+  imagenproducto: { type: String },
+  idproveedor: { type: String },
+  localizacion: { type: String },
+  especificaciones: { type: String },
+  horasuso: { type: Number },
+  reparaciones: { type: Number },
+  fechaultima: { type: String },
+  notificacion: { type: String },
+  notificacionwoo: { type: String },
+  constancia: { type: String },
+  alquiler: { type: String },
+  shopify_id: { type: String, default: "" },
+  shopify_inventory_item_id: { type: String, default: "" },
+  sincronizado_online: { type: Boolean, default: false },
+  componentes: [],
+  sugerencias: []
+});
 
+const Inventariosede = mongoose.model('Inventariosede', Schemadelinventariosede);
+
+const Schemadeadicional = new mongoose.Schema({
+  costomensual: { type: Number },
+  parm1: { type: String, default: "1" },
+  parm2: { type: String, default: "1" },
+  parm3: { type: String, default: "1" },
+  parm4: { type: String, default: "1" },
+  parm5: { type: String, default: "1" },
+  parm6: { type: String, default: "1" },
+  parm7: { type: String, default: "1" },
+  parm8: { type: String, default: "1" },
+  parm9: { type: String, default: "1" },
+  parm10: { type: String, default: "1" },
+  parm11: { type: String, default: "1" },
+  parm12: { type: String, default: "1" },
+  parm13: { type: String, default: "1" },
+  parm14: { type: String, default: "1" },
+  parm15: { type: String, default: "1" },
+  parm16: { type: String, default: "1" },
+  parm17: { type: String, default: "1" },
+  parm18: { type: String, default: "1" },
+  parm19: { type: String, default: "1" },
+  parm20: { type: String, default: "1" },
+  parm21: { type: String, default: "1" },
+  parm22: { type: String, default: "1" },
+  parm23: { type: String, default: "1" },
+  parm24: { type: String, default: "1" },
+  parm25: { type: String, default: "1" },
+  parm26: { type: String, default: "1" },
+  parm27: { type: String, default: "1" },
+  parm28: { type: String, default: "1" },
+  parm29: { type: String, default: "1" },
+  parm30: { type: String, default: "1" },
+  parm31: { type: String, default: "1" },
+  parm32: { type: String, default: "1" },
+  parm33: { type: String, default: "1" },
+  parm34: { type: String, default: "1" },
+  parm35: { type: String, default: "1" },
+  parm36: { type: String, default: "1" },
+  parm37: { type: String, default: "1" },
+  parm38: { type: String, default: "1" },
+  parm39: { type: String, default: "1" },
+  parm40: { type: String, default: "1" },
+  parm41: { type: String, default: "1" },
+  parm42: { type: String, default: "1" },
+  parm43: { type: String, default: "1" },
+  parm44: { type: String, default: "1" },
+  parm45: { type: String, default: "1" },
+  parm46: { type: String, default: "1" },
+  parm47: { type: String, default: "1" },
+  parm48: { type: String, default: "1" },
+  parm49: { type: String, default: "1" },
+  parm50: { type: String, default: "1" }
+});
+
+const Adicional = mongoose.model('Adicional', Schemadeadicional);
 
 const bienesSchema = new mongoose.Schema({
   codigobienes: { type: String },
@@ -155,6 +215,70 @@ descripubicacion : { type : String}
 });
 
 const Ubicacion = mongoose.model('Ubicacion', Schemageoubicacion);
+
+
+// ✅ 1. ADD THIS NEW SCHEMA FOR SUBSIDIARIES
+const SucursalSchema = new mongoose.Schema({
+    id_sucursal: { type: String, required: true },
+    nombre_sucursal: { type: String, uppercase: true },
+    direccion: { type: String, uppercase: true },
+    telefono: { type: String },
+    email: { type: String },
+    rucNit: { type: String },
+    contacto: { type: String },
+    esPrincipal: { type: Boolean, default: false }
+}, { _id: false }); // _id: false prevents Mongoose from creating a duplicat
+
+const Sucursal = mongoose.model('Sucursal', SucursalSchema);
+
+const SchemadelCliente = new mongoose.Schema({
+  idcliente: { type: String },
+  clientenombre: { type: String, uppercase: true },
+  idglobal: { type: String },
+  ruccliente: { type: String },
+  digitoverificador: { type: String },
+  retenedor: { type: String, uppercase: true },
+  dir1cliente: { type: String, uppercase: true },
+  dir2cliente: { type: String, uppercase: true },
+  dirconta: { type: String, uppercase: true },
+  derpar: { type: String, uppercase: true },
+  telcliente: { type: String },
+  emailcliente: { type: String },
+  faxcliente: { type: String },
+  webcliente: { type: String },
+  tipocontribuyente: { type: String },
+  tipoclientefe: { type: String },
+  ventascliente: { type: Number },
+  acumulapuntos: { type: Number },
+  tiposuscribcliente: { type: String },
+  fechasuscribcliente: { type: String },
+  fechacumplecliente: { type: String },
+  estadoctacliente: { type: String },
+  limitecredcliente: { type: String },
+  paiscliente: { type: String },
+  provinciacliente: { type: String },
+  clasecliente: { type: String },
+  createdAt: { type: String },
+  ciudadcliente: { type: String },
+  distrito: { type: String },
+  corregimiento: { type: String },
+  vendedorcliente: { type: String },
+  codigopreciocliente: { type: String },
+  fechaultventa: { type: String },
+  historialfacturas: [String],
+  historialcotizacion: [String],
+  historialabonos: [String],
+  historialcambio: [String], 
+  latgps: { type: String },
+  lnggps: { type: String},
+  webdireccion : { type: String},
+ sucursales: [SucursalSchema] 
+  
+  // The GeoJSON field for Google Maps
+ 
+});
+
+const Cliente = mongoose.model('Cliente', SchemadelCliente);
 
 
 var Vendedorschema = mongoose.Schema;
@@ -192,7 +316,6 @@ const Schemaheadcotiza = new mongoose.Schema({
   subtotal1: { type: Number },
   cotiitbms: { type: String },
   impuesto: { type: Number },
-  montoretenido: { type: Number },
   subtotal2: { type: Number },
   total: { type: Number },
   coticonvertido: { type: String },
@@ -202,12 +325,9 @@ const Schemaheadcotiza = new mongoose.Schema({
   entrega: { type: String },
   referencia: { type: String },
   ruccliente: { type: String },
-  digitoverifica : {type : String}, 
-  contacto: {type: String },
   validez: { type: Number },
   detallecoti: { type: String },
   activo : { type: String },
-  comenta : { type: String },
   fechaCreacion: { type: String, default: () => new Date().toISOString() },
   fechaActualizacion: { type: String, default: () => new Date().toISOString() }
 });
@@ -889,34 +1009,21 @@ var Schematrancxcobrar = new mongoose.Schema({
     montotran: { type : Number },
     estadotrans: { type : String },
     comentario:{ type : String }
-}); 
+});
 
-const TranCxCobrar = mongoose.model('Schemarectrancxcobrar',Schematrancxcobrar); 
-
-
-//***********************************************************//
-
+const TranCxCobrar = mongoose.model('Schemarectrancxcobrar',Schematrancxcobrar);
 app.get("/api/dashboard", async (req, res) => {
   try {
-
     // ═══════════════════════════════════════════════════════
     // 🔹 1. CALCULAR DATOS REALES DE COTIZACIONES
     // ═══════════════════════════════════════════════════════
-    const parmadicional = await Adicional.find({});
-    var  registroparm = parmadicional.length;
-    const laempresa = await EmpresaConfig.find({});
     const todasCotizaciones = await CotizaHead.find({ activo: { $eq: "A" } });
     const cotizacionesTotal = todasCotizaciones.length;
-    var metalcanzar = 0.0;
-    if (registroparm > 0 ){
-        var campo1 = parseFloat(parmadicional[0].costomensual) / 26;
-        metalcanzar = parseFloat(campo1.toFixed(2));
-    }
-    
+
     const cotizacionesConvertidasArr = todasCotizaciones.filter(c => c.coticonvertido === 'S');
     const cotizacionesConvertidas = cotizacionesConvertidasArr.length;
     const cotizacionesNoConvertidas = cotizacionesTotal - cotizacionesConvertidas;
-    
+
     let porcentajeConversion = 0;
     if (cotizacionesTotal > 0) {
       porcentajeConversion = (cotizacionesConvertidas / cotizacionesTotal) * 100;
@@ -928,9 +1035,17 @@ app.get("/api/dashboard", async (req, res) => {
     // ═══════════════════════════════════════════════════════
     // 🔹 2. CALCULAR DATOS REALES DE FACTURAS (VENTAS)
     // ═══════════════════════════════════════════════════════
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    const formatDate = (date) => date.toISOString().split('T')[0];
+    const todayStr = formatDate(today);
+    const yesterdayStr = formatDate(yesterday);
+    const currentMonthStr = todayStr.substring(0, 7); // "YYYY-MM"
     
-    
-     const { todayStr, yesterdayStr, currentMonthStr, currentYear, mesActual } = getDates();
+    const currentYear = today.getFullYear();
+    const mesActual = today.getMonth() + 1; // 1 = Enero, 12 = Diciembre
 
     // Consultar facturas por fecha (excluir anuladas)
     const facturasHoy = await FacturaHead.find({ 
@@ -946,21 +1061,9 @@ app.get("/api/dashboard", async (req, res) => {
       estado: { $eq: 'A' } 
     });
 
-const now = new Date();
-const currentYearActual = now.getFullYear();
-
-const startOfYear = `${currentYear}-01-01`;
-const endOfYear   = `${currentYear}-12-31`;
-
-const facturasAnio = await FacturaHead.find({
-  fechafactura: { $gte: startOfYear, $lte: endOfYear },
-  estado: 'A'
-});
-
     const ventasHoy = facturasHoy.reduce((sum, f) => sum + (f.total || 0), 0);
     const ventasAyer = facturasAyer.reduce((sum, f) => sum + (f.total || 0), 0);
     const ventasMes = facturasMes.reduce((sum, f) => sum + (f.total || 0), 0);
-    const ventasAnio = facturasAnio.reduce((sum, f) => sum + (f.total || 0), 0);
 
     const countFacturasHoy = facturasHoy.length;
     const countFacturasAyer = facturasAyer.length;
@@ -1011,38 +1114,6 @@ ventasPorMes.forEach(item => {
 if (mesActual >= 1 && mesActual <= 12) {
   ventasMensuales[mesActual - 1] = parseFloat(ventasMes.toFixed(2));
 }
-
-    // ✅ COTIZACIONES POR MES (emitidas, convertidas y montos) - ADDITIVE
-    // NOTE: adjust "fechacotiza" below if your CotizaHead date field has another name
-    const cotizacionesPorMes = await CotizaHead.aggregate([
-      { $match: { activo: { $eq: "A" } } },
-      { $addFields: { fechaStr: { $toString: "$fechacotiza" } } },
-      { $match: { fechaStr: { $regex: `^${currentYear}` } } },
-      {
-        $group: {
-          _id: { $substr: ["$fechaStr", 5, 2] },
-          emitidas: { $sum: 1 },
-          convertidas: { $sum: { $cond: [{ $eq: ["$coticonvertido", "S"] }, 1, 0] } },
-          totalCotizado: { $sum: { $ifNull: ["$total", 0] } },
-          totalConvertido: { $sum: { $cond: [{ $eq: ["$coticonvertido", "S"] }, { $ifNull: ["$total", 0] }, 0] } }
-        }
-      },
-      { $sort: { "_id": 1 } }
-    ]);
-
-    const cotizacionesEmitidasMes = Array(12).fill(0);
-    const cotizacionesConvertidasMes = Array(12).fill(0);
-    const cotizacionesTotalDolarMes = Array(12).fill(0);
-    const cotizacionesConvertidoDolarMes = Array(12).fill(0);
-    cotizacionesPorMes.forEach(item => {
-      const monthIndex = parseInt(item._id, 10) - 1;
-      if (monthIndex >= 0 && monthIndex < 12) {
-        cotizacionesEmitidasMes[monthIndex] = item.emitidas;
-        cotizacionesConvertidasMes[monthIndex] = item.convertidas;
-        cotizacionesTotalDolarMes[monthIndex] = parseFloat(item.totalCotizado.toFixed(2));
-        cotizacionesConvertidoDolarMes[monthIndex] = parseFloat(item.totalConvertido.toFixed(2));
-      }
-    });
     // ═══════════════════════════════════════════════════════
     // 🔹 3. VERIFICAR SI HAY DATOS REALES
     // ═══════════════════════════════════════════════════════
@@ -1058,7 +1129,6 @@ if (mesActual >= 1 && mesActual <= 12) {
       facturasAyer: countFacturasAyer,
       ventasMes: parseFloat(ventasMes.toFixed(2)),
       crecimiento: parseFloat(crecimiento.toFixed(2)),
-      ventasAnio : parseFloat(ventasAnio.toFixed(2)),
       cotizacionesTotal,
       cotizacionesConvertidas,
       cotizacionesNoConvertidas,
@@ -1066,32 +1136,19 @@ if (mesActual >= 1 && mesActual <= 12) {
       totalCotizado: parseFloat(totalCotizado.toFixed(2)),
       totalConvertido: parseFloat(totalConvertido.toFixed(2)),
       mesactual: mesActual,               // ✅ FIXED: lowercase 'a' to match Kotlin data class
-      ventasMensuales: ventasMensuales,
-      foliosdisponibles : parseInt(laempresa[0].nofoliospac),
-      metadia : parseFloat(metalcanzar),
-      cotizacionesEmitidasMes: cotizacionesEmitidasMes,
-      cotizacionesConvertidasMes: cotizacionesConvertidasMes,
-      cotizacionesTotalDolarMes: cotizacionesTotalDolarMes,
-      cotizacionesConvertidoDolarMes: cotizacionesConvertidoDolarMes
+      ventasMensuales: ventasMensuales
     } : {
       ventasHoy: 0, facturasHoy: 0,
       ventasAyer: 0, facturasAyer: 0,
       ventasMes: 0, crecimiento: 0,
-      ventasAnio: 0,
       cotizacionesTotal: 0,
       cotizacionesConvertidas: 0,
       cotizacionesNoConvertidas: 0,
       porcentajeConversion: 0,
-      foliosdisponibles : 0,
       totalCotizado: 0,
       totalConvertido: 0,
       mesactual: mesActual,               // ✅ FIXED: lowercase 'a'
-      ventasMensuales: Array(12).fill(0),
-      metadia : 0.0,
-      cotizacionesEmitidasMes: Array(12).fill(0),
-      cotizacionesConvertidasMes: Array(12).fill(0),
-      cotizacionesTotalDolarMes: Array(12).fill(0),
-      cotizacionesConvertidoDolarMes: Array(12).fill(0)
+      ventasMensuales: Array(12).fill(0)
     };
 
     // ═══════════════════════════════════════════════════════
@@ -1158,7 +1215,7 @@ app.put("/api/empresa/:id", async (req, res) => {
     delete updateData._id;
     delete updateData.createdAt;
     const updated = await EmpresaConfig.findByIdAndUpdate(id, updateData,
-    { returnDocument: 'after', runValidators: true, context: 'query' });
+    { new: true, runValidators: true, context: 'query' });
     if (!updated) return res.status(404).json({ success: false, message: "Configuración no encontrada" });
     res.json({ success: true, message: "✅ Configuración actualizada exitosamente", data: updated });
   } catch (err) {
@@ -1218,7 +1275,7 @@ app.put('/api/adicionales/:id', async (req, res) => {
     const { id } = req.params;
     const updateData = { ...req.body };
     delete updateData._id;
-    const actualizado = await Adicional.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await Adicional.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Configuración adicional no encontrada' });
     res.json({ success: true, message: 'Configuración adicional actualizada', data: actualizado });
   } catch (error) {
@@ -1282,7 +1339,7 @@ app.put('/api/bienes/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { descripbienes } = req.body;
-    const actualizado = await BienServicio.findByIdAndUpdate(id, { descripbienes }, { returnDocument: 'after', runValidators: true });
+    const actualizado = await BienServicio.findByIdAndUpdate(id, { descripbienes }, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Bien no encontrado' });
     res.json({ success: true, message: 'Bien actualizado', data: actualizado });
   } catch (error) {
@@ -1549,7 +1606,7 @@ app.put('/api/ubicaciones/:id', async (req, res) => {
     const updateData = { ...req.body };
     delete updateData.ubicacionid;
     delete updateData._id;
-    const actualizado = await Ubicacion.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await Ubicacion.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Ubicación no encontrada' });
     res.json({ success: true, message: 'Ubicación actualizada', actualizado });
   } catch (error) {
@@ -1738,181 +1795,33 @@ app.get('/api/inventarios/report', async (req, res) => {
   }
 });
 
-// ============================================================================
-// 🔥 ENDPOINT DE CARGA MASIVA DE EXCEL: POST /api/inventarios/bulk
-// ============================================================================
-app.post('/api/inventario/bulk', async (req, res) => {
+app.post('/api/inventarios/bulk', async (req, res) => {
   try {
-    console.log('📥 [BULK INVENTARIOS] Solicitud recibida desde Android');
-
-    let inventariosExcelArray = [];
-    let updateExisting = true;
-
-     if (Array.isArray(req.body)) {
-      inventariosExcelArray = req.body;
-    } else if (req.body && Array.isArray(req.body.articulos)) {
-      inventariosExcelArray = req.body.articulos;
-      if (typeof req.body.updateExisting === 'boolean') {
-        updateExisting = req.body.updateExisting;
-      }
-    } else {
-      return res.status(400).json({
-        success: false,
-        message: 'Se requiere un array de inventarios en el cuerpo de la petición'
-      });
-    }
-
-    if (inventariosExcelArray.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'El lote de inventarios enviado está vacío'
-      });
-    }
-
-    const bulkOperations = [];
-    let errorCount = 0;
+    const inventariosArray = req.body;
+    if (!Array.isArray(inventariosArray)) return res.status(400).json({ success: false, message: 'Se requiere un array de inventarios' });
+    let successCount = 0, duplicateCount = 0, errorCount = 0;
     const errors = [];
-    const seenCodes = new Set();
-    const hoyStr = new Date().toISOString().slice(0, 10);
-    const docsToInsert = [];          // ← declare before the loop
-    const rechazados  = [];           // ← declare before the loop
-
-    for (let i = 0; i < inventariosExcelArray.length; i++) {
-      const item = inventariosExcelArray[i];
-      const rawCode = item.codigofisico;
-      const rawName = item.descripcion;
-
-      // Validación de integridad: Código obligatorio
-      if (!rawCode || String(rawCode).trim() === '') {
-        errorCount++;
-        errors.push(`Fila ${i + 1}: Código de inventario vacío`);
-        continue;
-      }
-
-      const codigotransfer = String(rawCode).trim().toUpperCase();
-      const descripciontransfer = (rawName && String(rawName).trim() !== '')
-        ? String(rawName).trim().toUpperCase()
-        : idinventario;
-
-      // Saneamiento de campos numéricos (evitar NaN o valores negativos erróneos)
-      const cantitadtransfer = Number(item.cantidad ?? 0);
-      const preciotransfer = Number(item.precio ?? 0);
-      const costotransfer = Number(item.costo ?? 0);
-      const impuestotransfer = Number(item.impuesto ?? 7);
-
-      const parsedCant = isNaN(cantitadtransfer) || cantitadtransfer < 0 ? 0 : cantitadtransfer;
-      const parsedPrecio = isNaN(preciotransfer) || preciotransfer < 0 ? 0 : preciotransfer;
-      const parsedCosto = isNaN(costotransfer) || costotransfer < 0 ? 0 : costotransfer;
-      const parsedImp = isNaN(impuestotransfer) || impuestotransfer < 0 ? 7 : impuestotransfer;
-      var  impuestotempo =  1 + (parseFloat(parsedImp) / 100);
-      var  precioimpuesto = parseFloat(parsedPrecio) * parseFloat(impuestotempo);
-      const doc = {
-        idinventario : codigotransfer,
-        inventarionombre : descripciontransfer,
-        cantidispo: parseInt(parsedCant),
-        precio1: parseFloat(precioimpuesto.toFixed(2)),
-        costo1: parseFloat(parsedCosto.toFixed(2)),
-        impuesto1: parseFloat(parsedImp.toFixed(2)),
-        existenciamin: 1,
-        precio2: 0,
-        precio3: 0,
-        precio4: 0,
-        costo2: 0,
-        categoria: 'GENERAL',
-        subcategoria: 'GENERAL',
-        marca:  'GENERAL',
-        modelo: 'ESTANDAR',
-        unidad: '1',
-        fechaultima: hoyStr,
-        cantipormayor: 0,
-  tipoempaque: " ",
-  empaque: " ",
-  codtasaisc: "0000",
-  tasaisc: "0000 ",
-  comisionvendedor: 0,
-  tipoproducto:  "1",
-  tipoempresa: "1",
-  fechaexpiracion: " ",
-  codigoprodproveedor: " ",
-  imagenproducto: "1",
-  idproveedor: " ",
-  localizacion: "Sede Matriz ",
-  especificaciones: " ",
-  horasuso: 0,
-  reparaciones: 0,
-  notificacion: " ",
-  notificacionwoo: " ",
-  constancia: " ",
-  alquiler: "N",
-   shopify_id: "" ,
-  shopify_inventory_item_id: "",
-  sincronizado_online: false, 
-  componentes: [],
-  sugerencias: []
-      };
-
-if (seenCodes.has(codigotransfer)) {
-     rechazados.push({ idinventario: codigotransfer, reason: 'Duplicado dentro del mismo lote' });
-  continue;                       // no lo mandamos a Mongo
-}
-seenCodes.add(codigotransfer);
-docsToInsert.push(doc);
-}
-
-const totalRecibidos = inventariosExcelArray.length;
-let totalInsertados = 0;
-if (docsToInsert.length > 0) {
-  try {
-    const result = await Inventariosede.insertMany(docsToInsert, { ordered: false });
-    totalInsertados = result.length ?? result.insertedCount ?? 0;
-  } catch (err) {
-    // insertMany throws on partial failure even with ordered:false,
-    // but the successful ones ARE saved — recover the count from the error.
-    totalInsertados =
-      err?.insertedDocs?.length ??
-      err?.result?.insertedCount ??
-      err?.insertedCount ??
-      0;
-
-    const writeErrors = err?.writeErrors ?? err?.result?.getWriteErrors?.() ?? [];
-    for (const we of writeErrors) {
-      const doc = docsToInsert[we.index];
-      rechazados.push({
-        idinventario: doc?.idinventario,
-        reason: we.errmsg || we.message || 'Error de escritura en Atlas'
-      });
+    for (const invData of inventariosArray) {
+      try {
+        const { idinventario, inventarionombre } = invData;
+        if (!idinventario || !inventarionombre) { errorCount++; continue; }
+        const existing = await Inventariosede.findOne({ idinventario });
+        if (existing) { duplicateCount++; continue; }
+        const nuevoInv = new Inventariosede(invData);
+        await nuevoInv.save();
+        successCount++;
+      } catch (err) { errorCount++; errors.push(`Error en ${invData.idinventario}: ${err.message}`); }
     }
-  }
-}
-
-const totalRechazados = rechazados.length;
-
-console.log(
-  `✅ [INSERTMANY] Total: ${totalRecibidos}, Insertados: ${totalInsertados}, Rechazados: ${totalRechazados}`
-);
-
-return res.status(200).json({
-  success: true,
-  message: `Carga masiva completada: ${totalInsertados} insertados, ${totalRechazados} rechazados`,
-  data: {
-    total: totalRecibidos,
-    inserted: totalInsertados,
-    rejected: totalRechazados,
-    rejectedDetails: rechazados.slice(0, 20)   // primeros 20 para depurar
-  }
-});
-
- } catch (error) {
-    console.error('❌ Error en POST /api/inventario/bulk:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Error al procesar carga masiva en MongoDB Atlas',
-      error: error.message
+    res.json({
+      success: true, message: 'Carga masiva de inventario completada',
+      data: { total: inventariosArray.length, success: successCount, duplicates: duplicateCount, errors: errorCount, errorMessages: errors }
     });
+  } catch (error) {
+    console.error('❌ Error POST /api/inventarios/bulk:', error);
+    res.status(500).json({ success: false, message: 'Error en carga masiva', error: error.message });
   }
 });
-//
-//
+
 // ============================================================================
 // 🔹 REPORTE: INVENTARIO Y RENTABILIDAD
 // ============================================================================
@@ -2361,7 +2270,7 @@ app.put('/api/compras/proveedores/:id', async (req, res) => {
         delete updateData.idprov; // No permitir cambiar el ID
         delete updateData._id;
         
-        const actualizado = await Proveedor.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+        const actualizado = await Proveedor.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
         if (!actualizado) return res.status(404).json({ success: false, message: 'Proveedor no encontrado' });
         
         res.json({ success: true, message: '✅ Proveedor actualizado', data: actualizado });
@@ -2413,7 +2322,7 @@ app.put('/api/inventarios/categorias/:id', async (req, res) => {
     delete updateData._id; delete updateData.fechaCreacion;
     if (updateData.categoria) updateData.categoria = updateData.categoria.trim().toUpperCase();
     updateData.fechaActualizacion = new Date().toISOString();
-    const actualizado = await Categoria.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await Categoria.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Categoría no encontrada' });
     res.json({ success: true, message: '✅ Categoría actualizada', data: actualizado });
   } catch (error) {
@@ -2459,7 +2368,7 @@ app.put('/api/inventarios/subcategorias/:id', async (req, res) => {
     delete updateData._id; delete updateData.fechaCreacion;
     if (updateData.subCategoria) updateData.subCategoria = updateData.subCategoria.trim().toUpperCase();
     updateData.fechaActualizacion = new Date().toISOString();
-    const actualizado = await SubCategoria.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await SubCategoria.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Subcategoría no encontrada' });
     res.json({ success: true, message: '✅ Subcategoría actualizada', data: actualizado });
   } catch (error) {
@@ -2505,7 +2414,7 @@ app.put('/api/inventarios/marcas/:id', async (req, res) => {
     delete updateData._id; delete updateData.fechaCreacion;
     if (updateData.marca) updateData.marca = updateData.marca.trim().toUpperCase();
     updateData.fechaActualizacion = new Date().toISOString();
-    const actualizado = await Marca.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await Marca.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Marca no encontrada' });
     res.json({ success: true, message: '✅ Marca actualizada', data: actualizado });
   } catch (error) {
@@ -2552,7 +2461,7 @@ app.put('/api/inventarios/modelos/:id', async (req, res) => {
     delete updateData._id; delete updateData.fechaCreacion;
     if (updateData.modelo) updateData.modelo = updateData.modelo.trim().toUpperCase();
     updateData.fechaActualizacion = fechasistema;
-    const actualizado = await Modelo.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await Modelo.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Modelo no encontrado' });
     res.json({ success: true, message: '✅ Modelo actualizado', data: actualizado });
   } catch (error) {
@@ -2606,7 +2515,7 @@ app.put('/api/vendedor/:id', async (req, res) => {
        updateData.telvende = updateData.telvende.trim().toUpperCase();
        updateData.emailvende = updateData.emailvende.trim().toUpperCase();
 // 
-    const actualizado = await Vendedor.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+    const actualizado = await Vendedor.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Vendedor no encontrado' });
     res.json({ success: true, message: '✅ Vendedor actualizada', data: actualizado });
   } catch (error) {
@@ -2655,34 +2564,6 @@ app.get('/api/inventarios', async (req, res) => {
   }
 });
 
-app.get('/api/inventarios/tipoproducto', async (req, res) => {
-  try {
-    // 1) Update all documents where tipoventa is NOT 1 and NOT 3
-    //    $nin: [1, 3] matches anything else (including null / undefined / other numbers)
-    const updateResult = await Inventariosede.updateMany(
-      { tipoproducto: { $nin: [1, 3] } },
-      { $set: { tipoproducto: 1 } }
-    );
-
-    // 2) Read all records AFTER the update
-    const inventarios = await Inventariosede.find().sort({ createdAt: -1 });
-
-    res.json({
-      success: true,
-      message: 'Inventarios obtenidos y actualizados',
-      updatedCount: updateResult.modifiedCount, // useful for auditing
-      data: inventarios
-    });
-  } catch (error) {
-    console.error('❌ Error GET /api/inventarios:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error del servidor',
-      error: error.message
-    });
-  }
-});
-
 app.post('/api/inventarios', async (req, res) => {
   try {
     const { idinventario, inventarionombre } = req.body;
@@ -2714,48 +2595,12 @@ app.get('/api/inventarios/:id', async (req, res) => {
   }
 });
 
-// ⚠️ ESTA RUTA DEBE IR AL FINAL DE TODAS LAS RUTAS DE INVENTARIOS
-app.get('/api/inventarios/search/:id', async (req, res) => {
-  try {
-    const { id } = req.params;
-    const inventario = await Inventariosede.findById(id);
-    if (!inventario) return res.status(404).json({ success: false, message: 'Inventario no encontrado' });
-    res.json({ success: true, message: 'Inventario obtenido', data: inventario });
-  } catch (error) {
-    console.error('❌ Error GET /api/inventarios/:id:', error);
-    res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
-  }
-});
-// -----------------------------------------------------//
-// ============================================================================
-// 🔹 RUTAS: FACTURA HEAD (ELECTRÓNICA)
-// ============================================================================
-app.get("/api/inventarios/search", async (req, res) => {
-  try {
-    const { busqueda } = req.query;
-    let query = {};
-    query.busqueda = { $regex: busqueda.trim(), $options: "i" };
-    console.log("[GET /api/inventarios/search=", JSON.stringify(query));
-    const inventarios = await Inventariosede.find(query).sort({ inventarionombre: -1 });
-    console.log(`[GET /api/inventarios/search → ${inventarios.length} record(s)`);
-    res.json({
-      success: true,
-      message: `${inventarios.length} inventarios encontrada(s)`,
-      data: inventarios
-    });
-  } catch (err) {
-    console.error("/api/inventarios/search", err);
-    res.status(500).json({ success: false, message: "Error interno del servidor", data: [] });
-  }
-});
-
-
 app.put('/api/inventarios/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = { ...req.body };
     delete updateData.idinventario; delete updateData._id; delete updateData.createdAt;
-    const actualizado = await Inventariosede.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true, context: 'query' });
+    const actualizado = await Inventariosede.findByIdAndUpdate(id, updateData, { new: true, runValidators: true, context: 'query' });
     if (!actualizado) return res.status(404).json({ success: false, message: "Inventario no encontrado" });
     res.json({ success: true, message: "✅ Inventario actualizado exitosamente", data: actualizado });
   } catch (err) {
@@ -2792,146 +2637,139 @@ app.get('/api/ventas/clientes', async (req, res) => {
 
 });
 
-// En tu archivo de rutas (ej: routes/ventas.js o clientes.js)
-app.post('/api/ventas/clientes/buscaruc', async (req, res) => {
-    try {
-        const { ruc, tipoRuc } = req.body;  
-        if (!ruc || ruc.trim() === "") {
-            return res.status(400).json({ success: false, message: "El RUC es obligatorio" });
-        }
-        const empresaconfig = await EmpresaConfig.find({});
-        if (!empresaconfig || empresaconfig.length === 0) {
-            return res.status(500).json({ success: false, message: "Configuración de empresa no encontrada" });
-        }
-        const tipocontri = tipoRuc || "1"; // Default a Natural si no se especifica
-        console.log("Ruc Enviado a DGI: ", ruc);
-        console.log("Tipo Contribuyente: ", tipocontri);
-        let xmllinea = `
+app.post('/api/ventas/clientes', async (req, res) => {
+  try {
+    const { idcliente, clientenombre } = req.body;
+   if (!idcliente?.trim() || !clientenombre?.trim()) {
+      return res.status(400).json({ success: false, message: 'ID Cliente y Nombre son campos obligatorios' });
+    }
+    const existing = await Cliente.findOne({ idcliente });
+    if (existing) return res.status(409).json({ success: false, message: "Ya existe un cliente con este Codigo" });
+    const nuevoCliente = new Cliente(req.body);
+//************//
+//%%%%%%%%%%%%%%%%%%%%% CONSULTAR RUC CON LA DGI %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%//
+ var contador  = 0;
+ var restiporuc = " ";
+ var resruc = " ";
+ var codigoHandle = " ";
+ var msgHandle = " ";
+ var resdv = " ";
+ var resrazonSocial = " ";
+ var resproceso  = " ";
+//***********************************************//
+
+// ───────── ENVIAR A FACTTORY CORP (SOAP - Placeholder) ─────────
+ //**************************************************//
+const empresaconfig = await EmpresaConfig.find({});
+console.log("Ruc Enviado ",nuevoCliente.ruccliente);
+tipocontri = nuevoCliente.tipocontribuyente;
+console.log("Empresa Token ",empresaconfig[0].tokenempresa);
+console.log("Tipo Contribuyente ",tipocontri);
+console.log("llamar thefactory Consulta ");
+let xmllinea = `
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:ser="http://schemas.datacontract.org/2004/07/Services.ApiRest">
    <soapenv:Header/>
    <soapenv:Body>
       <tem:ConsultarRucDV>
+         <!--Optional:-->
          <tem:consultarRucDVRequest>
+            <!--Optional:-->
             <ser:tokenEmpresa>${empresaconfig[0].tokenempresa}</ser:tokenEmpresa>
+            <!--Optional:-->
             <ser:tokenPassword>${empresaconfig[0].tokenclave}</ser:tokenPassword>
+            <!--Optional:-->
             <ser:tipoRuc>${tipocontri}</ser:tipoRuc>
-            <ser:ruc>${ruc}</ser:ruc>
+            <!--Optional:-->
+            <ser:ruc>${nuevoCliente.ruccliente}</ser:ruc>
          </tem:consultarRucDVRequest>
       </tem:ConsultarRucDV>
    </soapenv:Body>
-</soapenv:Envelope>`;
+</soapenv:Envelope>
+`
+let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
 
-console.log("******  Llamando al SOAP de THEFACTORY ")
-        const soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-        const soapResponse = await fetch(soapUrl, {
-            method: 'POST',
-            body: xmllinea,
-            headers: {
-                'User-Agent': 'NODEJS-FETCH',
-                'Content-Type': 'text/xml;charset=utf-8',
-                'SOAPAction': 'http://tempuri.org/IService/ConsultarRucDV'
-            }
-        });
-
-        if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
-        const bodyXml = await soapResponse.text();
-        const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
-            const match = xml.match(regex);
-            return match ? match[1].trim() : "";
-        };
-
-        console.log("SAOP Respondio ");
-        const codigoHandle = extractTag(bodyXml, "codigo");
-        const msgHandle = extractTag(bodyXml, "mensaje");
-
-        console.log("Codigo de respuesta  ",codigoHandle);
-        console.log("Mensaje de respuesta  ",msgHandle)
-        // Si el código es 102, el RUC no existe en la DGI
-        if (codigoHandle === "102") {
-            return res.status(200).json({
-                success: false,
-                code: 102,
-                message: "No existe en la DGI como contribuyente",
-                data: null
-            });
+const soapResponse = await fetch(soapUrl, {
+        method: 'POST',
+        body: xmllinea,
+        headers: {
+            'User-Agent': 'NODEJS-FETCH',
+            'Content-Type': 'text/xml;charset=utf-8',
+            'SOAPAction': 'http://tempuri.org/IService/ConsultarRucDV'
         }
-        const resultadoSOAP = {
-            restiporuc: extractTag(bodyXml, "tipoRuc"),
-            resruc: extractTag(bodyXml, "ruc"),
-            codigoHandle: codigoHandle,
-            msgHandle: msgHandle,
-            resdv: extractTag(bodyXml, "dv"),
-            resrazonSocial: extractTag(bodyXml, "razonSocial"),
-            resproceso: extractTag(bodyXml, "resultado")
-        };
-        console.log(" Respuesta Tipocontribuyente  ",resultadoSOAP.restiporuc);
-        console.log(" Respuesta RucCliente ",resultadoSOAP.resruc);
-        console.log(" Respuesta Message   ",resultadoSOAP.msgHandle);
-        console.log(" Respuesta DigitoVerificador  ",resultadoSOAP.resdv);
-        console.log(" Respuesta RazonSocial   ",resultadoSOAP.resrazonSocial);
-        console.log(" Respuesta Proceso   ",resultadoSOAP.resproceso);
-        
-        // Validación adicional por si la razón social viene vacía
-        if (!resultadoSOAP.resrazonSocial || resultadoSOAP.resrazonSocial === "") {
-            return res.status(200).json({
-                success: false,
-                code: 102,
-                message: "No existe en la DGI como contribuyente",
-                data: null
-            });
+    });
+
+if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
+const bodyXml = await soapResponse.text();
+    
+    const extractTag = (xml, tag) => {
+        const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+        const match = xml.match(regex);
+        return match ? match[1].trim() : "";
+    };
+     var digitorenovado = resultadoSOAP.resdv;
+        if (resultadoSOAP.resdv.length == 1){
+           digitorenovado = "0"+ resultadoSOAP.resdv;
         }
-var tipoclienteferetorno = determinarTipoCliente(resultadoSOAP.restiporuc, resultadoSOAP.resruc);
-        // Éxito: Devolver los datos encontrados
-        return res.status(200).json({
-            success: true,
-            code: 200,
-            message: "RUC encontrado exitosamente",
-            data: {
-                nombre: resultadoSOAP.resrazonSocial,
-                dv: resultadoSOAP.resdv,
-                tipoRuc: resultadoSOAP.restiporuc || tipocontri,
-                tipoidentifica : tipoclienteferetorno
-            }
-        });
-
-    } catch (error) {
-        console.error("Error buscando RUC en DGI:", error);
-        res.status(500).json({ success: false, message: "Error interno del servidor al consultar la DGI" });
-    }
-});
-
-app.post('/api/ventas/clientes', async (req, res) => {
-  try {
-    const { idcliente, clientenombre, ruccliente,tipocontribuyente } = req.body;
-   if (!idcliente?.trim() || !clientenombre?.trim()) {
-      return res.status(400).json({ success: false, message: 'ID Cliente y Nombre son campos obligatorios' });
-    }
-    console.log("Busca si cliente ya existe");
-    console.log("Ruc buscado ",ruccliente);
-    const existing = await Cliente.findOne({ ruccliente });
-    if (existing) return res.status(409).json({ success: false, message: "Ya existe un cliente con este  Ruc en el archivo " });
-    const nuevoCliente = new Cliente(req.body);
-var tipocontri = tipocontribuyente;
+    const resultadoSOAP = {
+           restiporuc : extractTag(bodyXml, "tipoRuc"),
+            resruc : extractTag(bodyXml, "ruc"),
+            codigoHandle : extractTag(bodyXml, "codigo"),
+            msgHandle : extractTag(bodyXml, "mensaje"),
+            resdv : extractTag(bodyXml, "dv"),
+            resrazonSocial  : extractTag(bodyXml, "razonSocial"),
+            resproceso  : extractTag(bodyXml, "resultado")
+    };
+            console.log("Tipo de Ruc   ",resultadoSOAP.restiporuc);
+            console.log("Ruc     ", resultadoSOAP.resruc);
+            console.log("CODIGO ", resultadoSOAP.codigoHandle);
+            console.log("Resp DV ", resultadoSOAP.resdv);
+            console.log("Razon Social ", resultadoSOAP.resrazonSocial);
+            console.log("Resp Proceso ", resultadoSOAP.resproceso);
+            var mensajeregistro = "Es contribuyente y existe";
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% VALIDACION RUC CLIENTE DGI %%%%%%%%%%%%%%%%//
- const resultado = validarRucDgiDetalle(tipocontri, nuevoCliente.ruccliente);
- console.log(" RESULTADO DE TIPO DE CLIENTE ",resultado);
- if (!resultado.isValid) {
-   return res.status(400).json({
-     success: false,
-     message: resultado.message
-   });
- }
+const resultado = validarRucDgiDetalle(tipocontri, nuevoCliente.ruccliente);
+if (!resultado.isValid) {
+  return res.status(400).json({
+    success: false,
+    message: resultado.message
+  });
+}
 
-// console.log("RUC válido:", resultado.rucNormalizado);
-// var tipoclienteferetorno = determinarTipoCliente(tipocontri, nuevoCliente.ruccliente);
-console.log(" Tipo Cliente Fe o Identificacion ",nuevoCliente.tipoClienteFe);
-//%%%%%%%%%%%%%%%%%%%%%%%%%%% FIN DE VALIDACION RUC CLIENTE DGI %%%%%%%%%%%%%%%%%%%// 
-   const today = new Date();
-   const todayDateStr = formatDate(today); // Ensure formatDate is imported/defined
-   nuevoCliente.createdAt = todayDateStr;
-const guardado = nuevoCliente.save();
-res.status(201).json({ success: true, message: "✅ Cliente creado exitosamente", data: guardado });         
+console.log("RUC válido:", resultado.rucNormalizado);
+var tipoclienteferetorno = determinarTipoCliente(tipocontri, nuevoCliente.ruccliente);
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%% FIN DE VALIDACION RUC CLIENTE DGI %%%%%%%%%%%%%%%%%%%//
+
+        if (resultadoSOAP.codigoHandle === "102" ) {
+            console.log("Entre a codigo 102 *********")
+                const error = new Error(`SOAP Error ${resultadoSOAP.codigoHandle}`);
+                error.codigo = resultadoSOAP.codigoHandle;
+                error.mensaje = resultadoSOAP.resproceso;
+                resultadoSOAP.resrazonSocial = req.body.clientenombre + " ** No Contribuyente";
+                resultadoSOAP.resdv = "00";
+        }
+var clientebusqueda = nuevoCliente.idcliente;
+console.log("Codigo Respuesta ",resultadoSOAP.codigoHandle);
+console.log("Razon Social     ",resultadoSOAP.resrazonSocial);
+console.log("Cliente Busqueda >>>>> ",clientebusqueda);
+ if (resultadoSOAP.resdv == "00"){
+      if (tipocontri == "1"){
+       nuevoCliente.tipoclientefe = "02";
+      }else{
+          nuevoCliente.tipoclientefe = "01";
+      }   
+    }
+    if (resultadoSOAP.resdv !== "00"){
+       nuevoCliente.tipoclientefe = "01";   
+    }
+
+console.log("Tipo CLiente Fe *********  ",nuevoCliente.tipoclientefe); 
+  if (resultadoSOAP.codigoHandle === "102" || resultadoSOAP.codigoHandle === "200") {
+       nuevoCliente.clientenombre = resultadoSOAP.resrazonSocial.trim().toUpperCase();
+       nuevoCliente.digitoverificador = resultadoSOAP.resdv;
+       const guardado = nuevoCliente.save();
+         res.status(201).json({ success: true, message: "✅ Cliente creado exitosamente", data: guardado });
+             }
         
     }
 //********************************//
@@ -2968,250 +2806,50 @@ app.get('/api/ventas/clientes/search', async (req, res) => {
 
 app.post('/api/ventas/clientes/bulk', async (req, res) => {
   try {
-    // ── 1. Leer payload (acepta { clientes: [...] } o array directo) ──
-    let clientesList = [];
-    const today = new Date();
-    var todayDateStr = formatDate(today);
-
-    if (Array.isArray(req.body)) {
-      clientesList = req.body;
-    } else if (req.body && Array.isArray(req.body.clientes)) {
-      clientesList = req.body.clientes;
+    const clientesArray = req.body;
+    if (!Array.isArray(clientesArray) || clientesArray.length === 0) {
+      return res.status(400).json({ success: false, message: 'Se requiere un array de clientes para carga masiva' });
     }
-
-    if (!Array.isArray(clientesList) || clientesList.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Se requiere una lista con al menos un cliente.'
-      });
+    if (clientesArray.length > BULK_LIMIT) {
+      return res.status(400).json({ success: false, message: `Máximo ${BULK_LIMIT} registros por carga` });
     }
-
-    const procesados = clientesList.length;
-    console.log(`[BULK] Procesando ${procesados} clientes en MongoDB Atlas...`);
-
-    // ── 2. Construir documentos + filtrar rechazos locales ────────────
-    const docsToInsert = [];
-    const seenIds      = new Set();
-    const rechazados   = [];
-
-    for (const item of clientesList) {
-      const idCli  = (item.codcliente ).toString().trim();
-      const nomCli = (item.nombre || 'Sin NOMBRE').toString().trim();
-
-      // Validaciones mínimas antes de tocar la DB
-      if (!idCli) {
-        rechazados.push({ codcliente: null, reason: 'Falta codcliente' });
-        continue;
-      }
-      if (seenIds.has(idCli)) {
-        rechazados.push({ codcliente: idCli, reason: 'Duplicado dentro del lote' });
-        continue;
-      }
-      seenIds.add(idCli);
-
-      docsToInsert.push({
-        idcliente :        (item.codcliente).toString().trim(),
-        clientenombre:     nomCli,
-        ruccliente:        (item.ruc).toString().trim(),
-        digitoverificador: (item.dv ).toString().trim(),
-        dir1cliente:       (item.direccion).toString().trim(),
-        dir2cliente:       (item.direccion).toString().trim(),
-        dirconta:          (item.contacto).toString().trim(),
-        telcliente:        (item.telefono).toString().trim(),
-        emailcliente:      (item.email).toString().trim().toLowerCase(),
-        tipocontribuyente: (item.tipocontribuyente || '1').toString().trim(),
-        tipoclientefe:     (item.clientefe || '01').toString().trim(),
-        clasecliente:      (item.clasecliente || '1').toString().trim(),
-        paiscliente:       'PA',
-        idglobal : "00000",
-        retenedor : "0",
-        derpar: "Compras",
-        faxcliente: "   ",
-        webcliente:  "     ",
-        ventascliente: 0.00,
-        acumulapuntos:  0,
-        tiposuscribcliente: " ",
-        fechasuscribcliente: " ",
-        fechacumplecliente: " ",
-        estadoctacliente: "A",
-        limitecredcliente: "0.00",
-         provinciacliente: "09",
-        createdAt: todayDateStr,
-        ciudadcliente: "08",
-        distrito: "01",
-        corregimiento: "06",
-        vendedorcliente: "123",
-        codigopreciocliente: " ",
-        fechaultventa: todayDateStr,
-       historialfacturas: [ ],
-  historialcotizacion: [],
-  historialabonos: [],
-  historialcambio: [], 
-  latgps: "0.00",
-  lnggps: "0.00",
-  webdireccion : "   "
-      });
-    }
-
-    // ── 3. insertMany con ordered:false (no aborta en el 1er duplicado) ──
-    let insertados = 0;
-
-    if (docsToInsert.length > 0) {
-      try {
-        const result = await Cliente.insertMany(docsToInsert, { ordered: false });
-        insertados = result.length ?? result.insertedCount ?? 0;
-      } catch (err) {
-        // insertMany LANZA aunque ordered:false — pero los buenos YA se guardaron.
-        // Recuperamos el conteo real y los errores por documento.
-        insertados =
-          err?.insertedDocs?.length ??
-          err?.result?.insertedCount ??
-          err?.insertedCount ??
-          0;
-
-        const writeErrors =
-          err?.writeErrors ??
-          err?.result?.getWriteErrors?.() ??
-          [];
-
-        for (const we of writeErrors) {
-          const doc = docsToInsert[we.index];
-          rechazados.push({
-            idcliente: doc?.idcliente,
-            reason: we.errmsg || we.message || 'Error de escritura en Atlas'
-          });
-        }
-      }
-    }
-
-    const totalRechazados = rechazados.length;
-
-    console.log(
-      `✅ [INSERTMANY CLIENTES] Procesados: ${procesados}, Insertados: ${insertados}, Rechazados: ${totalRechazados}`
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: `Carga completada: ${procesados} procesados, ${insertados} insertados, ${totalRechazados} rechazados.`,
-      data: {
-        procesados,
-        insertados,
-        rechazados: totalRechazados,
-        detallesRechazados: rechazados.slice(0, 20)
-      }
-    });
-
-  } catch (error) {
-    console.error('❌ Error en POST /api/ventas/clientes/bulk:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Error al procesar carga masiva en Atlas: ' + error.message
-    });
-  }
-});
-
-// ============================================================================
-// 2️⃣ POST /api/ventas/clientes/upload-excel
-// Alternativa directa: lee el archivo Excel físico y guarda en Atlas
-// ============================================================================
-app.post('/upload-excel', upload.single('file'), async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ success: false, message: 'No se subió archivo Excel' });
-    }
-
-    const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    const rawRows = xlsx.utils.sheet_to_json(sheet, { defval: '' });
-
-    if (!rawRows || rawRows.length === 0) {
-      return res.status(400).json({ success: false, message: 'El archivo Excel no tiene datos.' });
-    }
-
-    const bulkOps = [];
+    let successCount = 0, duplicateCount = 0, errorCount = 0;
     const errors = [];
-
-    rawRows.forEach((row, index) => {
-      const idCli = (row.codcliente || row.idcliente || row.codigo || '').toString().trim();
-      const nomCli = (row.nombre || row.clientenombre || '').toString().trim();
-
-      if (!idCli || !nomCli) {
-        errors.push(`Fila ${index + 2}: falta código o nombre.`);
-        return;
-      }
-
-      bulkOps.push({
-        updateOne: {
-          filter: { idcliente: idCli },
-          update: {
-            $set: {
-              idcliente: idCli,
-              codcliente: idCli,
-              clientenombre: nomCli,
-              ruccliente: (row.ruc || row.ruccliente || '').toString().trim(),
-              digitoverificador: (row.dv || row.digitoverificador || '').toString().trim(),
-              dir1cliente: (row.direccion || row.dir1cliente || '').toString().trim(),
-              dir2cliente: row.contacto ? `Contacto: ${row.contacto}` : '',
-              dirconta: (row.contacto || '').toString().trim(),
-              telcliente: (row.telefono || row.telcliente || '').toString().trim(),
-              emailcliente: (row.email || row.emailcliente || '').toString().trim().toLowerCase(),
-              tipocontribuyente: (row.tipocontrib || row.tipocontribuyente || '1').toString().trim(),
-              tipoclientefe: (row.clientefe || row.tipoclientefe || '01').toString().trim(),
-              clasecliente: (row.clasecliente || '1').toString().trim(),
-              paiscliente: 'Panamá'
-            }
-          },
-          upsert: true
-        }
-      });
-    });
-
-    if (bulkOps.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'No se encontraron registros válidos.',
-        errores: errors
-      });
+    const existingIds = new Set((await Cliente.find({}, 'idcliente')).map(c => c.idcliente?.toUpperCase()));
+    for (const clienteData of clientesArray) {
+      try {
+        const { idcliente, clientenombre } = clienteData;
+        var fechasistema = formatLocalYmd(new Date());
+        if (!idcliente?.trim() || !clientenombre?.trim()) { errorCount++; continue; }
+        const idNormalizado = idcliente.trim().toUpperCase();
+        if (existingIds.has(idNormalizado)) { duplicateCount++; continue; }
+        const nuevoCliente = new Cliente({
+          ...clienteData,
+          idcliente: idNormalizado,
+          clientenombre: clientenombre.trim().toUpperCase(),
+          createdAt: fechasistema
+        });
+        await nuevoCliente.save();
+        existingIds.add(idNormalizado);
+        successCount++;
+      } catch (err) { errorCount++; errors.push(`Error en ${clienteData.idcliente}: ${err.message}`); }
     }
-
-    const result = await Cliente.bulkWrite(bulkOps, { ordered: false });
-
-    return res.status(200).json({
-      success: true,
-      message: `Excel procesado: ${result.upsertedCount || 0} creados, ${result.modifiedCount || 0} actualizados.`,
-      totalProcesados: bulkOps.length,
-      insertados: result.upsertedCount || 0,
-      actualizados: result.modifiedCount || 0,
-      errores: errors
+    res.json({
+      success: true, message: 'Carga masiva de clientes completada',
+      data: { total: clientesArray.length, success: successCount, duplicates: duplicateCount, errors: errorCount, errorMessages: errors.slice(0, 10) }
     });
   } catch (error) {
-    console.error('Error en /upload-excel:', error);
-    return res.status(500).json({ success: false, message: error.message });
+    console.error('❌ Error POST /api/ventas/clientes/bulk:', error);
+    res.status(500).json({ success: false, message: 'Error en carga masiva de clientes', error: error.message });
   }
 });
 
-// ============================================================================
-// 3️⃣ GET /api/ventas/clientes
-// ============================================================================
-app.get('/clientesrecuperados', async (req, res) => {
-  try {
-    const clientes = await Cliente.find().sort({ createdAt: -1 }).limit(200);
-    res.json({ success: true, message: 'Clientes recuperados con éxito', data: clientes });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-app.get('/api/ventas/clientes/:idcliente', async (req, res) => {
+app.get('/api/ventas/clientes/id/:idcliente', async (req, res) => {
   try {
     const { idcliente } = req.params;
-    var clientebuscar =  idcliente;
-    console.log("Codigo cliente a buscar ",clientebuscar );
-        const cliente = await Cliente.findOne({ idcliente: clientebuscar });
-    console.log("Respuesta Cliente ",cliente);
-        if (!cliente) return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+    const cliente = await Cliente.findOne({ idcliente: idcliente.trim().toUpperCase()});
+    if (!cliente) return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
     res.json({ success: true, message: 'Cliente obtenido', data: cliente });
-    cliente("No envia mensaje ");
   } catch (error) {
     console.error('❌ Error GET /api/ventas/clientes/id/:idcliente:', error);
     res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
@@ -3270,7 +2908,7 @@ app.put('/api/ventas/clientes/:id', async (req, res) => {
         if (req.body.sucursales && Array.isArray(req.body.sucursales)) {
             updateData.sucursales = req.body.sucursales;
         }
-        const actualizado = await Cliente.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+        const actualizado = await Cliente.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
     res.json({ success: true, message: '✅ Cliente actualizado exitosamente', data: actualizado });
   } catch (error) {
@@ -3309,7 +2947,7 @@ app.put('/api/ventas/clientes/:id/historial/:tipo', async (req, res) => {
     const actualizado = await Cliente.findByIdAndUpdate(
       id,
       { $addToSet: { [campoHistorial]: referencia.trim().toUpperCase() }, $set: { fechaActualizacion: new Date().toISOString() } },
-      { returnDocument: 'after' }
+      { new: true }
     );
     if (!actualizado) return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
     res.json({ success: true, message: `✅ Registro agregado al historial de ${tipo}`, data: { id: actualizado._id, idcliente: actualizado.idcliente, historialActualizado: actualizado[campoHistorial] } });
@@ -3325,33 +2963,14 @@ app.put('/api/ventas/clientes/:id/historial/:tipo', async (req, res) => {
 // GET /api/ventas/cotizaciones/head
 app.get("/api/ventas/cotizaciones/head", async (req, res) => {
   try {
-    const { nocotiza, nombrecliente, fechaInicial, fechaFinal } = req.query;
+    const { nocotiza } = req.query;
+    let query = { activo: { $eq: "A" } };
 
-    const query = { activo: { $eq: "A" } };
-
-    // Date range (fechacotiza stored as yyyy-mm-dd → lexicographic = chronological)
-    if (fechaInicial && fechaFinal) {
-      query.fechacotiza = { $gte: fechaInicial, $lte: fechaFinal };
-    } else if (fechaInicial) {
-      query.fechacotiza = { $gte: fechaInicial };
-    } else if (fechaFinal) {
-      query.fechacotiza = { $lte: fechaFinal };
-    }
-
-    // Skipped when empty — "" is falsy
     if (nocotiza && nocotiza.trim() !== "") {
       query.nocotiza = { $regex: nocotiza.trim(), $options: "i" };
     }
 
-    if (nombrecliente && nombrecliente.trim() !== "") {
-      query.nombreclie = { $regex: nombrecliente.trim(), $options: "i" };
-    }
-
-    console.log("[GET /api/ventas/cotizaciones/head] query =", JSON.stringify(query));
-
-    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1 });
-
-    console.log(`[GET /api/ventas/cotizaciones/head] → ${cotizaciones.length} record(s)`);
+    const cotizaciones = await CotizaHead.find(query).sort({ fechaCreacion: -1 });
 
     res.json({
       success: true,
@@ -3360,7 +2979,11 @@ app.get("/api/ventas/cotizaciones/head", async (req, res) => {
     });
   } catch (err) {
     console.error("❌ Error GET /api/ventas/cotizaciones/head:", err);
-    res.status(500).json({ success: false, message: "Error interno del servidor", data: [] });
+    res.status(500).json({
+      success: false,
+      message: "Error interno del servidor",
+      data: []
+    });
   }
 });
 
@@ -3433,7 +3056,7 @@ app.put('/api/ventas/cotizaciones/head/:id', async (req, res) => {
     if (updateData.ruccliente) updateData.ruccliente = updateData.ruccliente;
     if (updateData.codvendedor) updateData.codvendedor = updateData.codvendedor;
     updateData.fechaActualizacion = fechasistema;
-    const updated = await CotizaHead.findByIdAndUpdate(id, { $set: updateData }, { returnDocument: 'after', runValidators: true });
+    const updated = await CotizaHead.findByIdAndUpdate(id, { $set: updateData }, { new: true, runValidators: true });
     if (!updated) return res.status(404).json({ success: false, message: 'Cotización no encontrada' });
     res.json({ success: true, message: '✅ Cotización actualizada', data: updated });
   } catch (error) {
@@ -3455,7 +3078,7 @@ app.put('/api/ventas/cotizaciones/editar/:id', async (req, res) => {
         const updatedCotizacion = await CotizaHead.findByIdAndUpdate(
             id,
             { $set: updateBody },
-            { returnDocument: 'after', runValidators: true }
+            { new: true, runValidators: true }
         );
 
         if (!updatedCotizacion) {
@@ -3485,49 +3108,44 @@ app.put('/api/ventas/cotizaciones/editar/:id', async (req, res) => {
 // 🔹 CONVERTIR COTIZACIÓN A FACTURA
 // ============================================================================
 app.post('/api/ventas/cotizaciones/convertir/:nocotiza', async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    
     const { nocotiza } = req.params;
     console.log(`\n==================================================`);
     console.log(`🚀 [CONVERTIR] Inicio de proceso para Cotización: "${nocotiza}"`);
     console.log(`==================================================`);
 
-    // These live at function scope so the finally block can use them
-    let nofactura = null;
-    let facturaDetalles = [];
-    let facturaGuardada = null;
-    let cotizaActualizada = null;
-    let countFactura = null;
-
     try {
         if (!nocotiza) {
             console.log(`❌ [CONVERTIR Bad Request] No se proporcionó el parámetro nocotiza.`);
+            await session.abortTransaction();
             return res.status(400).json({ success: false, message: 'El número de cotización es requerido' });
         }
 
         const nocotizaUpper = nocotiza;
 
-        const fechasistema = typeof formatLocalYmd === 'function'
-            ? formatLocalYmd(new Date())
+        const fechasistema = typeof formatLocalYmd === 'function' 
+            ? formatLocalYmd(new Date()) 
             : new Date().toISOString().slice(0, 10);
 
         const today = new Date().toISOString().slice(0, 10);
 
-        // ---------------------------------------------------------------
         // 1. OBTENER COTIZACIÓN BASE (CotizaHead)
-        // ---------------------------------------------------------------
         console.log(`🔍 [Paso 1] Buscando CotizaHead con nocotiza: "${nocotizaUpper}"...`);
-        const cotiza = await CotizaHead.findOne({ nocotiza: nocotizaUpper });
+        const cotiza = await CotizaHead.findOne({ nocotiza: nocotizaUpper }).session(session);
         if (!cotiza) {
-            console.log(`❌ [Paso 1 Fallo] Cotización "${nocotizaUpper}" no encontrada.`);
+            console.log(`❌ [Paso 1 Fallo] Cotización "${nocotizaUpper}" no encontrada en la base de datos.`);
+            await session.abortTransaction();
             return res.status(404).json({ success: false, message: 'Cotización no encontrada' });
         }
         console.log(`✅ [Paso 1 Éxito] Cotización encontrada. ID: ${cotiza._id}, Cliente: ${cotiza.codcliente}`);
 
-        // ---------------------------------------------------------------
         // 2. VALIDAR QUE NO HAYA SIDO CONVERTIDA PREVIAMENTE
-        // ---------------------------------------------------------------
         console.log(`🔍 [Paso 2] Verificando estado de conversión (coticonvertido: "${cotiza.coticonvertido}")...`);
         if (cotiza.coticonvertido === 'S') {
             console.log(`⚠️ [Paso 2 Fallo] La cotización ya fue convertida previamente.`);
+            await session.abortTransaction();
             return res.status(400).json({ success: false, message: 'Esta cotización ya fue convertida a factura' });
         }
         console.log(`✅ [Paso 2 Éxito] Cotización elegible para conversión.`);
@@ -3535,98 +3153,58 @@ app.post('/api/ventas/cotizaciones/convertir/:nocotiza', async (req, res) => {
         // Búsqueda opcional del cliente
         const clientebusca = cotiza.codcliente || '';
         console.log(`🔍 [Paso 2.1] Buscando Cliente con ID/Código: "${clientebusca}"...`);
-        const cliente = await Cliente.findOne({
-            $or: [{ idcliente: clientebusca }, { codcliente: clientebusca }]
-        });
-        console.log(
-            cliente
-                ? `✅ [Cliente Encontrado] ${cliente.clientenombre || cliente.nombre}`
-                : `⚠️ [Cliente No Encontrado] Se usarán datos por defecto de la cotización.`
-        );
+        const cliente = await Cliente.findOne({ 
+            $or: [{ idcliente: clientebusca }, { codcliente: clientebusca }] 
+        }).session(session);
+        console.log(cliente ? `✅ [Cliente Encontrado] ${cliente.clientenombre || cliente.nombre}` : `⚠️ [Cliente No Encontrado] Se usarán datos por defecto de la cotización.`);
 
-       // ---------------------------------------------------------------
-// 3. GENERAR NÚMERO DE FACTURA (ATÓMICO, STRING-SAFE)
-// ---------------------------------------------------------------
-console.log(`🔍 [Paso 3] Reservando siguiente número de factura (atómico)...`);
+        // 3. GENERAR NÚMERO DE FACTURA (10 DÍGITOS) DESDE EMPRESACONFIG
+        console.log(`🔍 [Paso 3] Consultando EmpresaConfig para obtener contador de facturas...`);
+        const empresa = await EmpresaConfig.findOne({}).session(session);
+        if (!empresa) {
+            console.log(`❌ [Paso 3 Fallo] Configuración de empresa no encontrada en DB.`);
+            await session.abortTransaction();
+            return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
+        }
 
-// ---------------------------------------------------------------
-// 3. GENERAR NÚMERO DE FACTURA (SIMPLE)
-// ---------------------------------------------------------------
-console.log(`🔍 [Paso 3] Consultando EmpresaConfig para obtener contador de facturas...`);
+        const countFactura = parseInt(empresa.countfactura || '0', 10) + 1;
+        const nofactura = String(countFactura).padStart(10, '0');
+        console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura}"`);
 
-const empresa = await EmpresaConfig.findOne({});
-if (!empresa) {
-    console.log(`❌ [Paso 3 Fallo] Configuración de empresa no encontrada.`);
-    return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
-}
-
-// countfactura is a STRING in the DB — convert to number
-countFactura = parseInt(empresa.countfactura || '0', 10);
-if (!Number.isFinite(countFactura)) {
-    console.log(`⚠️ [Paso 3 Aviso] countfactura inválido ("${empresa.countfactura}"), usando 0.`);
-    countFactura = 0;
-}
-
-// Increment
-countFactura = countFactura + 1;
-
-// Build the 10-digit invoice number
-nofactura = String(countFactura).padStart(10, '0');
-
-// Save back as a STRING
-await EmpresaConfig.findByIdAndUpdate(
-    empresa._id,
-    { $set: { countfactura: String(countFactura) } }
-);
-
-console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura}" (countfactura=${countFactura})`);
-
-        // ---------------------------------------------------------------
-        // 4. OBTENER DETALLES DE LA COTIZACIÓN
-        // ---------------------------------------------------------------
+        // 4. OBTENER DETALLES DE LA COTIZACIÓN (CotizaDetalle)
         console.log(`🔍 [Paso 4] Buscando CotizaDetalle con nocotiza: "${nocotizaUpper}"...`);
-        const cotizaDetalles = await CotizaDetalle.find({ nocotiza: nocotizaUpper });
+        const cotizaDetalles = await CotizaDetalle.find({ nocotiza: nocotizaUpper }).session(session);
         if (!cotizaDetalles || cotizaDetalles.length === 0) {
-            console.log(`❌ [Paso 4 Fallo] Sin líneas de detalle para "${nocotizaUpper}".`);
-            // Release the reserved counter since we're not creating a factura
+            console.log(`❌ [Paso 4 Fallo] No se encontraron líneas de detalle para la cotización "${nocotizaUpper}".`);
+            await session.abortTransaction();
             return res.status(400).json({ success: false, message: 'La cotización no tiene detalles' });
         }
         console.log(`✅ [Paso 4 Éxito] Se encontraron ${cotizaDetalles.length} detalle(s).`);
 
-        // ---------------------------------------------------------------
         // 5. BÚSQUEDA DE PRODUCTOS EN INVENTARIO
-        // ---------------------------------------------------------------
         const codigosProductos = cotizaDetalles.map(d => d.codproducto).filter(Boolean);
         console.log(`🔍 [Paso 5] Consultando inventario para ${codigosProductos.length} código(s)...`);
-        const inventarios = await Inventariosede.find({
-            $or: [
-                { idinventario: { $in: codigosProductos } },
-                { codproducto:  { $in: codigosProductos } }
-            ]
-        });
+        const inventarios = await Inventariosede.find({ 
+            $or: [{ idinventario: { $in: codigosProductos } }, { codproducto: { $in: codigosProductos } }] 
+        }).session(session);
 
         const inventarioMap = new Map();
         inventarios.forEach(item => {
             if (item.idinventario) inventarioMap.set(String(item.idinventario), item);
-            if (item.codproducto)  inventarioMap.set(String(item.codproducto), item);
+            if (item.codproducto) inventarioMap.set(String(item.codproducto), item);
         });
         console.log(`✅ [Paso 5 Éxito] ${inventarios.length} producto(s) mapeado(s) desde inventario.`);
 
-        // ---------------------------------------------------------------
-        // 6. MAPEADO A FacturaDetalle
-        // ---------------------------------------------------------------
+        // 6. MAPEADO CON VALORES POR DEFECTO ESTÁNDAR
         console.log(`🔍 [Paso 6] Mapeando detalles de cotización a formato FacturaDetalle...`);
-        facturaDetalles = cotizaDetalles.map((detalle, index) => {
+        const facturaDetalles = cotizaDetalles.map((detalle, index) => {
             const itemInv = inventarioMap.get(String(detalle.codproducto)) || {};
 
-            const cantidad  = Math.max(1, parseFloat(detalle.cantidad) || 1);
-            const precio    = Math.max(0, parseFloat(detalle.precio) || 0);
+            const cantidad = Math.max(1, parseFloat(detalle.cantidad) || 1);
+            const precio = Math.max(0, parseFloat(detalle.precio) || 0);
             const descuento = Math.min(100, Math.max(0, parseFloat(detalle.descuento) || 0));
 
-            const subtotal = Math.round(((cantidad * precio) * (1 - (descuento / 100))) * 100) / 100;
-
             return {
-                nrolinea: index + 1,                          // ← added, unique per invoice
                 nofactura: nofactura,
                 fechafactura: fechasistema,
                 codcliente: cotiza.codcliente || '',
@@ -3636,12 +3214,12 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
                 descripcion: detalle.descripcion || itemInv.inventarioNombre || '',
                 precio: precio,
                 descuento: descuento,
-                impuesto:  parseFloat(detalle.impuesto) || 0,
+                impuesto: parseFloat(detalle.impuesto) || 0,
                 impuesto1: parseFloat(itemInv.impuesto1) || 0,
                 impuesto2: parseFloat(itemInv.impuesto2) || 0,
                 impuesto3: parseFloat(itemInv.impuesto3) || 0,
                 codtasaisc: itemInv.codtasaisc || '',
-                tasaisc:    itemInv.tasaisc    || '',
+                tasaisc: itemInv.tasaisc || '',
                 ancho: 0,
                 alto: 0,
                 numerolote: '',
@@ -3650,67 +3228,22 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
                 mercancia: detalle.mercancia || '1',
                 modelo: detalle.modelo || itemInv.modelo || '',
                 fechafabricacion: today,
-                fechaexpiracion:  today,
+                fechaexpiracion: today,
                 codigobienes: detalle.codigobienes || '0000',
                 codigoabrev: '',
                 valorisc: String(detalle.valorisc || ''),
                 tasaoti: '0',
-                hora: new Date().toISOString().slice(11, 19),  // stable HH:MM:SS
+                hora: new Date().toLocaleTimeString(),
                 acabados: detalle.acabados || '',
                 pormayor: parseInt(detalle.pormayor || itemInv.pormayor, 10) || 0,
                 detventa: '1',
                 especificaciones: itemInv.especificaciones || '',
-                subtotal: subtotal
+                subtotal: (cantidad * precio) * (1 - (descuento / 100))
             };
         });
-
-        // Recompute header totals from the detail rows (single source of truth)
-//         const subtotalCalc   = facturaDetalles.reduce((s, d) => s + (d.subtotal || 0), 0);
-//        const itbmsCalc      = facturaDetalles.reduce((s, d) => {
-//            const rate = (d.impuesto1 || 0) / 100;
-//            return s + (d.subtotal * rate);
-//        }, 0);
-//        const totalCalc      = Math.round((subtotalCalc + itbmsCalc) * 100) / 100;
-
-        var saldocredito = 0.0;      
-        if (cotiza.condiciones != '1'){
-            saldocredito =  parseFloat(cotiza.total) || 0;
-        }
         console.log(`✅ [Paso 6 Éxito] Mapeo completado para ${facturaDetalles.length} líneas.`);
-         const detallecotiJson = JSON.stringify(facturaDetalles.map(d => ({
-                codproducto: d.codproducto,
-                cantidad: d.cantidad,
-                descripcion: d.descripcion,
-                precio: d.precio,
-                descuento: d.descuento,
-                impuesto:  parseFloat(d.impuesto),
-                impuesto1: parseFloat(d.impuesto1),
-                impuesto2: parseFloat(d.impuesto2),
-                impuesto3: parseFloat(d.impuesto3),
-                codtasaisc: d.codtasaisc,
-                tasaisc:    d.tasaisc,
-                ancho: 0,
-                alto: 0,
-                numerolote: '',
-                cantiprodlote: '0',
-                unidad: 'UNIDAD',
-                mercancia: '1',
-                modelo: d.modelo,
-                fechafabricacion:today,
-                fechaexpiracion:today,
-                codigobienes: d.codigobienes,
-                codigoabrev: '',
-                valorisc: String(d.valorisc),
-                tasaoti: '0',
-                hora: new Date().toISOString().slice(11, 19),  // stable HH:MM:SS
-                acabados: d.acabados,
-                pormayor: parseInt(d.pormayor),
-                detventa: '1'
-      })));
 
-        // ---------------------------------------------------------------
         // 7. ENCABEZADO DE FACTURA
-        // ---------------------------------------------------------------
         console.log(`🔍 [Paso 7] Construyendo el objeto FacturaHead...`);
         const nuevaFacturaData = {
             nofactura: nofactura,
@@ -3721,11 +3254,11 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
             fechainicial: fechasistema,
             fechafinal: fechasistema,
             procesoalquiler: '',
-            fechaEmision: formatPanamaDate(),
-            fechaSalida: formatPanamaDate(),
+            fechaEmision: today,
+            fechaSalida: today,
             duraciondias: 0,
             retenedor: cotiza.retenedor || '0',
-            montoretencion: parseFloat(cotiza.montoretenido) || 0,
+            montoretencion: 0,
             codcliente: cotiza.codcliente || '',
             idglobalcorporp: '0000',
             globalnombre: '',
@@ -3761,7 +3294,7 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
             tipoidentificacion: '',
             identificacionextranjero: '',
             paisextranjero: '',
-            codicionesentrega: 'En Sitio',
+            codicionesentrega: "En Sitio",
             monedaexportacion: '',
             modenaexportanodef: '',
             tipodecambio: '',
@@ -3776,23 +3309,22 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
             consignacion: 'N',
             formapago: cotiza.formapago || '02',
             descuento: parseFloat(cotiza.descuentoglob) || 0,
-            subtotal1: parseFloat(cotiza.subtotal1) || 0,                         // ← recomputed
+            subtotal1: parseFloat(cotiza.subtotal1) || 0,
             cotiitbms: cotiza.cotiitbms || '',
             impuesto: parseFloat(cotiza.impuesto) || 0,
             impuesto1: 0,
             impuesto2: 0,
             impuesto3: 0,
-            subtotal2: parseFloat(cotiza.subtotal2) || 0,    // ← recomputed ITBMS
-            total:  parseFloat(cotiza.total) || 0,                                 // ← recomputed
-            saldo:  parseFloat(saldocredito) || 0,
+            subtotal2: parseFloat(cotiza.subtotal2) || 0,
+            total: parseFloat(cotiza.total) || 0,
+            saldo: parseFloat(cotiza.total) || 0,
             entregado: 0,
             cambio: 0,
-            // NOTE: 'coticonvertido' removed — it belongs on CotizaHead, not FacturaHead
+            coticonvertido: 'S',
             clasefactura: '1',
             nombreclie: cotiza.nombreclie || '',
             seriefiscal: '',
-            detallefactura : detallecotiJson,
-            // NOTE: 'detallefactura' JSON blob removed — details live in FacturaDetalle
+            detallefactura: JSON.stringify(facturaDetalles),
             fechadgiauto: '',
             autorizandgi: '',
             imagen: '',
@@ -3806,115 +3338,93 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
             fechaActualizacion: fechasistema
         };
 
-        facturaGuardada = await new FacturaHead(nuevaFacturaData).save();
-        console.log(`✅ [Paso 7 Éxito] FacturaHead guardada. _id: ${facturaGuardada._id}`);
+        const nuevaFacturaDoc = new FacturaHead(nuevaFacturaData);
+        await nuevaFacturaDoc.save({ session });
+        console.log(`✅ [Paso 7 Éxito] FacturaHead guardada exitosamente en la sesión.`);
 
-        // ---------------------------------------------------------------
         // 8. INSERTAR DETALLES
-        // ---------------------------------------------------------------
-        console.log(`🔍 [Paso 8] Insertando ${facturaDetalles.length} FacturaDetalle...`);
+        console.log(`🔍 [Paso 8] Insertando FacturaDetalle en la sesión...`);
         if (facturaDetalles.length > 0) {
-            await FacturaDetalle.insertMany(facturaDetalles, { ordered: true });
-            console.log(`✅ [Paso 8 Éxito] FacturaDetalle insertado.`);
+            await FacturaDetalle.insertMany(facturaDetalles, { session });
+            console.log(`✅ [Paso 8 Éxito] FacturaDetalle insertado exitosamente.`);
         }
 
-        // ---------------------------------------------------------------
-        // 9. LLAMAR A THE FACTORY  (AWAIT — the fix)
-        // ---------------------------------------------------------------
-        // Re-read the header to see the estado TheFactory wrote
-        //**************************************************************//
-        //   En esta parte solo se convierte la cotización a factura. Luego retorna al FrontEnd
-        // Para llamar via viemodel a enviar.thefactory para crear la factura electrónica //
-        const facturaEncontrada = await FacturaHead.findOne({ nofactura: nofactura });
-        if (!facturaEncontrada) {
-            console.log(`❌ [Paso 9 Fallo] Factura "${nofactura}" no encontrada tras llamada a TheFactory.`);
-            return res.status(404).json({ success: false, message: 'Factura no encontrada tras envío a TheFactory' });
+        // 9. ACTUALIZAR COTIZACIÓN ORIGINAL
+        console.log(`🔍 [Paso 9] Actualizando marca de conversión en CotizaHead...`);
+        const cotizaActualizada = await CotizaHead.findOneAndUpdate(
+            { nocotiza: nocotizaUpper },
+            {
+                $set: {
+                    coticonvertido: 'S',
+                    nofactura: nofactura,
+                    fechaconvertido: fechasistema,
+                    fechaActualizacion: fechasistema
+                }
+            },
+            { new: true, session }
+        );
+
+        if (!cotizaActualizada) {
+            throw new Error("No se pudo actualizar la cotización tras la conversión");
         }
-console.log("LLamar a la funcion convertirEnviarThefactory en convertir a factura ");
-//*******//
-                var resultadoesperado = await convertirEnviarThefactory(nofactura, res, nocotizaUpper);
-        console.log("Resultado Esperado de Convertir Cotizacion ******* ", resultadoesperado);
+        console.log(`✅ [Paso 9 Éxito] CotizaHead actualizada a coticonvertido = 'S'.`);
+
+        // 10. ACTUALIZAR EMPRESACONFIG
+        console.log(`🔍 [Paso 10] Actualizando contador de factura en EmpresaConfig a ${countFactura}...`);
+        await EmpresaConfig.findByIdAndUpdate(
+            empresa._id,
+            { $set: { countfactura: String(countFactura) } },
+            { session }
+        );
+        console.log(`✅ [Paso 10 Éxito] EmpresaConfig actualizada.`);
+
+        // COMMIT DE LA TRANSACCIÓN
+        console.log(`🔍 [Paso Final] Ejecutando commitTransaction...`);
+        await session.commitTransaction();
+
+        console.log(`🎉 [ÉXITO TOTAL] Factura ${nofactura} creada exitosamente desde Cotización ${nocotizaUpper}`);
+
+        return res.status(201).json({
+            success: true,
+            message: `Cotización ${nocotizaUpper} convertida a Factura ${nofactura}`,
+            data: cotizaActualizada,
+            factura: {
+                nofactura: nofactura,
+                fechaFactura: fechasistema,
+                total: cotiza.total || 0,
+                cliente: cotiza.nombreclie || ''
+            }
+        });
 
     } catch (error) {
+        await session.abortTransaction();
         console.error('❌ ==================================================');
         console.error(`❌ ERROR CRÍTICO AL CONVERTIR COTIZACIÓN "${nocotiza}":`);
         console.error(`❌ Mensaje: ${error.message}`);
         console.error(`❌ Stack Trace:\n`, error.stack || error);
         console.error('❌ ==================================================');
 
-        resultadoesperado = {
-            status: 500,
-            body: {
-                success: false,
-                message: 'Error crítico al convertir cotización',
-                error: error.message
-            }
-        };
-    } finally {
-        console.log(`🔚 [FIN] Proceso de conversión para "${nocotiza}" terminado.\n`);
-        // ❌ QUITAMOS el `return;` para que el flujo llegue a enviar la respuesta
-    }
-
-    // ✅ GARANTIZAMOS SIEMPRE UNA RESPUESTA HTTP
-    if (!res.headersSent) {
-        const status = resultadoesperado?.status || 500;
-        const body = resultadoesperado?.body || {
+        return res.status(500).json({
             success: false,
-            message: 'No se recibió respuesta del proceso de conversión'
-        };
-        return res.status(status).json(body);
+            message: 'Error al convertir cotización a factura',
+            error: error.message || String(error)
+        });
+    } finally {
+        session.endSession();
+        console.log(`🔚 [FIN SESIÓN] Sesión Mongoose cerrada para la conversión de "${nocotiza}".\n`);
     }
 });
-// ============================================================================
-// 🔹 CORREGIDO: ELIMINAR CABECERA DE COTIZACIÓN
-// ============================================================================
-app.delete('/api/ventas/cotizaciones/head/:nocotiza', async (req, res) => {
+
+app.delete('/api/ventas/cotizaciones/head/:id', async (req, res) => {
   try {
-    const { nocotiza } = req.params;
-    const cleanNoCotiza = nocotiza ? nocotiza.trim() : "";
-    console.log("Nocotiza head a eliminar (limpio):", JSON.stringify(cleanNoCotiza));
-
-    // Búsqueda usando expresión regular para evitar fallos por espacios ocultos o codificación
-    const deleted = await CotizaHead.findOneAndDelete({ 
-      nocotiza: { $regex: new RegExp(`^${cleanNoCotiza}$`, 'i') } 
-    }); 
-
-    console.log("Delete contain:", deleted);
-
-    if (!deleted) {
-      return res.status(404).json({ success: false, message: 'Cotización no encontrada' });
-    }
-
-    res.json({ success: true, message: '🗑️ Cotización eliminada exitosamente' });
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: 'ID inválido' });
+     const deleted = await CotizaHead.findByIdAndDelete(id); 
+    if (!deleted) return res.status(404).json({ success: false, message: 'Cotización no encontrada' });
+    res.json({ success: true, message: '🗑️ Cotización eliminada (desactivada)' });
   } catch (error) {
-    console.error('❌ Error DELETE /api/ventas/cotizaciones/head/:nocotiza:', error);
+    console.error('❌ Error DELETE /api/ventas/cotizaciones/head/:id:', error);
     res.status(500).json({ success: false, message: 'Error al eliminar cotización', error: error.message });
-  }
-});
-
-// ============================================================================
-// 🔹 CORREGIDO: ELIMINAR DETALLES DE COTIZACIÓN
-// ============================================================================
-app.delete('/api/ventas/cotizaciones/detalle/:nocotiza', async (req, res) => {
-  try {
-    const { nocotiza } = req.params;
-    const cleanNoCotiza = nocotiza ? nocotiza.trim() : "";
-    console.log("Nocotiza detalle a eliminar (limpio):", JSON.stringify(cleanNoCotiza));
-
-    const eliminado = await CotizaDetalle.deleteMany({ 
-      nocotiza: { $regex: new RegExp(`^${cleanNoCotiza}$`, 'i') } 
-    }); 
-
-    console.log("Detalles eliminados count:", eliminado.deletedCount);
-
-    res.json({ 
-      success: true, 
-      message: '🗑️ Detalles eliminados exitosamente', 
-      deletedCount: eliminado.deletedCount 
-    });
-  } catch (error) {
-    console.error('❌ Error DELETE many /api/ventas/cotizaciones/detalle/:nocotiza:', error);
-    res.status(500).json({ success: false, message: 'Error al eliminar detalle', error: error.message });
   }
 });
 
@@ -4012,7 +3522,7 @@ app.put('/api/ventas/cotizaciones/detalle/:id', async (req, res) => {
         updateData.subtotal = parseFloat((bruto - (bruto * (descuento / 100))).toFixed(2));
       }
     }
-    const actualizado = await CotizaDetalle.findByIdAndUpdate(id, { $set: updateData }, { returnDocument: 'after', runValidators: true });
+    const actualizado = await CotizaDetalle.findByIdAndUpdate(id, { $set: updateData }, { new: true, runValidators: true });
     if (!actualizado) return res.status(404).json({ success: false, message: 'Detalle no encontrado' });
     await actualizarTotalesCabecera(actualizado.nocotiza);
     res.json({ success: true, message: '✅ Detalle actualizado', data: actualizado });
@@ -4022,6 +3532,18 @@ app.put('/api/ventas/cotizaciones/detalle/:id', async (req, res) => {
   }
 });
 
+app.delete('/api/ventas/cotizaciones/detalle/:nocotiza', async (req, res) => {
+  try {
+    const { nocotiza } = req.params;
+    
+      const eliminado = await CotizaDetalle.deleteMany({nocotiza : nocotiza}); 
+    if (!eliminado) return res.status(404).json({ success: false, message: 'Detalles no encontrado' });
+    res.json({ success: true, message: '🗑️ Detalles eliminado' });
+  } catch (error) {
+    console.error('❌ Error DELETE many /api/ventas/cotizaciones/detalle/:nocotiza:', error);
+    res.status(500).json({ success: false, message: 'Error al eliminar detalle', error: error.message });
+  }
+});
 app.delete('/api/ventas/cotizaciones/uno/detalle/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -4063,7 +3585,7 @@ app.post('/api/ventas/cotizaciones/completa', async (req, res) => {
       activo: "A",
       fechaCreacion: fechasistema,
       fechaActualizacion: fechasistema,
-      subtotal1: 0, impuesto: 0, subtotal2: 0, total: 0, saldo : 0, montoretenido : 0
+      subtotal1: 0, impuesto: 0, subtotal2: 0, total: 0
     });
     const detallesPreparados = detalles.map(detalle => ({
       ...detalle,
@@ -4109,7 +3631,9 @@ app.post('/api/ventas/cotizaciones/completa', async (req, res) => {
 // ============================================================================
 // 🔹 ACTUALIZAR COTIZACIÓN COMPLETA (para finalizar/fijar)
 // ============================================================================
-
+// ============================================================================
+// 🔹 GUARDAR / ACTUALIZAR COTIZACIÓN COMPLETA (UPSERT - Finalizar y Guardar)
+// ============================================================================
 app.put('/api/ventas/cotizaciones/completa/:nocotiza', async (req, res) => {
   try {
     const { nocotiza } = req.params;
@@ -4151,8 +3675,6 @@ app.put('/api/ventas/cotizaciones/completa/:nocotiza', async (req, res) => {
         tipocontribuyente: head.tipocontribuyente,
         detallecoti: detallecotiJson,
         activo: "A",
-        retenedor : head.retenedor,
-        montoretenido : head.montoretenido || 0,
         fechaCreacion: fechasistema,
         fechaActualizacion: fechasistema,
         subtotal1: head.subtotal1 || 0,
@@ -4171,9 +3693,7 @@ app.put('/api/ventas/cotizaciones/completa/:nocotiza', async (req, res) => {
         descuentoglob: head.descuentoglob || 0,
         impuesto: head.impuesto || 0,
         subtotal2: head.subtotal2 || 0,
-         montoretenido : head.montoretenido || 0,
         total: head.total || 0,
-        montoretenido : head.montoretenido || 0,
         detallecoti: head.detallecoti || '[]',
         fechaActualizacion: fechasistema
       };
@@ -4181,7 +3701,7 @@ app.put('/api/ventas/cotizaciones/completa/:nocotiza', async (req, res) => {
       headFinal = await CotizaHead.findByIdAndUpdate(
         existingHead._id,
         { $set: updateData },
-        { returnDocument: 'after', runValidators: true }
+        { new: true, runValidators: true }
       );
     }
     
@@ -4243,6 +3763,9 @@ app.put('/api/ventas/cotizaciones/completa/:nocotiza', async (req, res) => {
       }
     }
     
+    // Recalcular totales finales desde los detalles guardados
+   //  await actualizarTotalesCabecera(nocotizaUpper);
+    
     // Obtener el estado final
     const headActualizada = await CotizaHead.findById(headFinal._id);
     const detallesFinales = await CotizaDetalle.find({ 
@@ -4283,7 +3806,7 @@ app.get('/api/ventas/cotizaciones/pdf/:nocotiza', async (req, res) => {
         codproducto: d.codproducto, descripcion: d.descripcion, cantidad: d.cantidad,
         unidad: d.unidad, precio: d.precio, descuento: d.descuento, subtotal: d.subtotal
       })),
-      totales: { subtotal: head.subtotal1, descuento: head.descuentoglob, impuesto: head.impuesto, total: head.total, montoretenido : head.montoretenido },
+      totales: { subtotal: head.subtotal1, descuento: head.descuentoglob, impuesto: head.impuesto, total: head.total },
       metadata: { generado: fechasistema, empresa: process.env.EMPRESA_NOMBRE || 'ERP Bipymes' }
     };
     res.json({ success: true, message: 'Datos para generación de PDF', data: pdfData });
@@ -4298,31 +3821,15 @@ app.get('/api/ventas/cotizaciones/pdf/:nocotiza', async (req, res) => {
 // ============================================================================
 // 🔹 RUTAS: FACTURA HEAD (ELECTRÓNICA)
 // ============================================================================
+
 app.get("/api/ventas/facturas/head", async (req, res) => {
   try {
-    const { nofactura, fechaInicial, fechaFinal } = req.query;
+    const { nofactura } = req.query;
     let query = {};
-
-    // Filtro por número de factura (opcional)
     if (nofactura) {
       query.nofactura = { $regex: nofactura, $options: "i" };
     }
-
-    // Filtro por rango de fechas (opcional)
-    // Asumiendo que el campo en tu esquema se llama 'fechafactura' (ajústalo si tiene otro nombre como 'fecha' o 'createdAt')
-    if (fechaInicial && fechaFinal) {
-      query.fechafactura = {
-        $gte: fechaInicial,
-        $lte: fechaFinal
-      };
-    } else if (fechaInicial) {
-      query.fechafactura = { $gte: fechaInicial };
-    } else if (fechaFinal) {
-      query.fechafactura = { $lte: fechaFinal };
-    }
-
-    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1 });
-    
+    const facturas = await FacturaHead.find(query).sort({ createdAt: -1 });
     res.json({
       success: true,
       message: `${facturas.length} factura(s) encontrada(s)`,
@@ -4337,7 +3844,6 @@ app.get("/api/ventas/facturas/head", async (req, res) => {
     });
   }
 });
-
 app.post("/api/ventas/facturas/head", async (req, res) => {
   try {
     const data = { ...req.body };
@@ -4345,7 +3851,6 @@ app.post("/api/ventas/facturas/head", async (req, res) => {
 
     var fechasistema = formatLocalYmd(new Date()); 
     var temcondiciones = data.condiciones;
-console.log("Condiciones de venta ",temcondiciones);
 var fechavencimientotmp = fechasistema;
   if (temcondiciones == "2") {
         var fechax = new Date(fechasistema);
@@ -4385,11 +3890,9 @@ fechavencimientotmp = resul2;
     data.subtotal1 = data.subtotal1 || 0.0;
     data.subtotal2 = data.subtotal2 || 0.0;
     data.impuesto = data.impuesto || 0.0;
-    data.montoretencion = data.montoretencion || 0.0;
     data.total = data.total || 0.0;
-    data.saldo = data.saldo || 0.0;
     data.descuento = data.descuento || 0.0;
-console.log("Cabecera de factura creada exitosamente ");
+
     const nuevaFacturaHead = new FacturaHead(data);
     const guardada = await nuevaFacturaHead.save();
 
@@ -4575,7 +4078,6 @@ app.get('/api/ventas/reportes/ventas-por-producto', async (req, res) => {
     }
 });
 
-
 // ============================================================================
 // 🔹 REPORTE: VENTAS POR CLIENTE
 // ============================================================================
@@ -4585,29 +4087,21 @@ app.get('/api/ventas/reporte/ventas-por-cliente', async (req, res) => {
 
         // Build date filter
         let dateFilter = {};
-
         if (fechaInicial && fechaFinal) {
-            dateFilter.fechafactura = {
-                $gte: fechaInicial,
-                $lte: fechaFinal
-            };
+            dateFilter.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
         } else if (fechaInicial) {
             dateFilter.fechafactura = { $gte: fechaInicial };
         } else if (fechaFinal) {
             dateFilter.fechafactura = { $lte: fechaFinal };
         }
 
-        // Build client name filter
+        // Build client name filter (only if provided and not blank)
         let clientFilter = {};
-
         if (nombreCliente && nombreCliente.trim() !== '') {
-            clientFilter.nombreclie = {
-                $regex: nombreCliente.trim(),
-                $options: 'i'
-            };
+            clientFilter.nombreclie = { $regex: nombreCliente.trim(), $options: 'i' };
         }
 
-        // Only include non-cancelled invoices
+        // Combine filters - only include non-cancelled invoices
         const query = {
             ...dateFilter,
             ...clientFilter,
@@ -4616,129 +4110,67 @@ app.get('/api/ventas/reporte/ventas-por-cliente', async (req, res) => {
 
         const facturas = await FacturaHead.find(query);
 
-        // Group invoices by client
+        // Group by client
         const clientMap = {};
-
         facturas.forEach(f => {
             const key = f.codcliente || f.nombreclie || 'SIN CLIENTE';
-
             if (!clientMap[key]) {
                 clientMap[key] = {
-                    codcliente: f.codcliente,
+                    codcliente: f.codcliente ,
                     nombreclie: f.nombreclie || 'SIN CLIENTE',
-                    ruccliente: f.ruccliente,
+                    ruccliente: f.ruccliente ,
                     digitoverificadoruc: f.digitoverificadoruc,
                     totalFacturas: 0,
                     totalVentas: 0,
                     totalImpuesto: 0,
                     totalDescuento: 0,
-                    totalMontoretencion: 0,
-                    porcentajeVentas: 0,
                     ultimaFactura: '',
                     ultimaFechaFactura: '',
                     primeraFactura: '',
                     primeraFechaFactura: '',
-                    tipocontribuyente: f.tipocontribuyente,
+                    tipocontribuyente: f.tipocontribuyente ,
                     tipoclientefe: f.tipoclientefe,
                     clasecliente: f.clasecliente
                 };
             }
-
             clientMap[key].totalFacturas += 1;
-            clientMap[key].totalVentas += Number(f.total) || 0;
-            clientMap[key].totalImpuesto += Number(f.impuesto) || 0;
-            clientMap[key].totalDescuento += Number(f.descuento) || 0;
-            clientMap[key].totalMontoretencion += Number(f.montoretencion) || 0;
+            clientMap[key].totalVentas += (f.total || 0);
+            clientMap[key].totalImpuesto += (f.impuesto || 0);
+            clientMap[key].totalDescuento += (f.descuento || 0);
 
             // Track latest and earliest invoice
-            if (
-                !clientMap[key].ultimaFechaFactura ||
-                f.fechafactura > clientMap[key].ultimaFechaFactura
-            ) {
+            if (!clientMap[key].ultimaFechaFactura || f.fechafactura > clientMap[key].ultimaFechaFactura) {
                 clientMap[key].ultimaFactura = f.nofactura;
                 clientMap[key].ultimaFechaFactura = f.fechafactura;
             }
-
-            if (
-                !clientMap[key].primeraFechaFactura ||
-                f.fechafactura < clientMap[key].primeraFechaFechaFactura
-            ) {
+            if (!clientMap[key].primeraFechaFactura || f.fechafactura < clientMap[key].primeraFechaFactura) {
                 clientMap[key].primeraFactura = f.nofactura;
                 clientMap[key].primeraFechaFactura = f.fechafactura;
             }
         });
 
-        // Convert to array and sort by total sales descending
-        const data = Object.values(clientMap).sort(
-            (a, b) => b.totalVentas - a.totalVentas
-        );
-
-        // Calculate global totals using the same filtered invoices
-        const totalVentasGeneral = data.reduce(
-            (sum, cliente) => sum + cliente.totalVentas,
-            0
-        );
-
-        const totalImpuestoGeneral = data.reduce(
-            (sum, cliente) => sum + cliente.totalImpuesto,
-            0
-        );
-
-        const totalMontoretencionGeneral = data.reduce(
-            (sum, cliente) => sum + cliente.totalMontoretencion,
-            0
-        );
-
-        // Calculate each client's percentage of global sales
-        data.forEach(cliente => {
-            cliente.porcentajeVentas =
-                totalVentasGeneral > 0
-                    ? (cliente.totalVentas / totalVentasGeneral) * 100
-                    : 0;
-        });
+        // Convert to sorted array (by totalVentas descending)
+        const data = Object.values(clientMap).sort((a, b) => b.totalVentas - a.totalVentas);
 
         // Calculate summary
         const resumen = {
             totalClientes: data.length,
-            totalFacturas: data.reduce(
-                (sum, cliente) => sum + cliente.totalFacturas,
-                0
-            ),
-
-            // Keep existing field names for compatibility
-            totalVentasGeneral,
-            totalImpuestoGeneral,
-
-            // Include aliases used by the Android screen
-            totalVentas: totalVentasGeneral,
-            totalImpuesto: totalImpuestoGeneral,
-
-            // Accumulated withholding
-            totalMontoretencionGeneral,
-            totalMontoretencion: totalMontoretencionGeneral
+            totalFacturas: data.reduce((s, c) => s + c.totalFacturas, 0),
+            totalVentasGeneral: data.reduce((s, c) => s + c.totalVentas, 0),
+            totalImpuestoGeneral: data.reduce((s, c) => s + c.totalImpuesto, 0)
         };
 
         res.json({
             success: true,
             message: `${data.length} cliente(s) encontrado(s)`,
-            data,
-            resumen
+            data: data,
+            resumen: resumen
         });
-
     } catch (error) {
-        console.error(
-            '❌ Error GET /api/ventas/reporte/ventas-por-cliente:',
-            error
-        );
-
-        res.status(500).json({
-            success: false,
-            message: 'Error del servidor',
-            error: error.message
-        });
+        console.error('❌ Error GET /api/ventas/reporte/ventas-por-cliente:', error);
+        res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
     }
 });
-
 
 // ============================================================================
 // 🔹 RUTAS: CUENTAS POR COBRAR (CXC)
@@ -4844,7 +4276,7 @@ app.post('/api/ventas/cxc/abono', async (req, res) => {
         await FacturaHead.findOneAndUpdate(
             { nofactura: nofactura.trim() },
             { $set: { saldo: nuevoSaldo, fechaActualizacion: new Date().toISOString() } },
-            { returnDocument: 'after', session }
+            { new: true, session }
         );
 
         await session.commitTransaction();
@@ -4862,82 +4294,6 @@ app.post('/api/ventas/cxc/abono', async (req, res) => {
     }
 });
 
-//****//
-app.get('/api/cxc/abonos/:codcliente', async (req, res) => {
-  try {
-    const { codcliente } = req.params;
-    const { nofactura, soloPendientes = 'true' } = req.query;
-
-    const filter = {
-      codcliente,
-      estadotrans: { $eq: 'A' },
-    };
-
-    if (nofactura) {
-      filter.nofactura = String(nofactura);
-    } else if (soloPendientes === 'true') {
-      const openInvoices = await FacturaHead.find({
-        codcliente,
-        saldo: { $ne: 0 },
-        estado: { $eq: 'A' },
-      })
-        .select('nofactura')
-        .lean();
-
-      filter.nofactura = { $in: openInvoices.map((f) => f.nofactura) };
-    }
-
-    const abonos = await TranCxCobrar.find(filter)
-      .sort({ fechaabono: 1, notransaccion: 1 })
-      .lean();
-
-    res.json(abonos);
-  } catch (err) {
-    res.status(500).json({ message: 'Error leyendo abonos', error: err.message });
-  }
-});
-
-app.get('/estado-cuenta/:codcliente', async (req, res) => {
-  try {
-    const { codcliente } = req.params;
-
-    const [empresa, facturas] = await Promise.all([
-      EmpresaConfig.findOne().lean(),
-      FacturaHead.find({
-        codcliente,
-        saldo: { $ne: 0 },
-        estado: { $eq: 'A' },
-      })
-        .sort({ fechafactura: 1 })
-        .lean(),
-    ]);
-
-    const openInvoiceNumbers = facturas.map((f) => f.nofactura);
-    const abonos = await TranCxCobrar.find({
-      codcliente,
-      nofactura: { $in: openInvoiceNumbers },
-      estadotrans: { $eq: 'A' },
-    })
-      .sort({ fechaabono: 1, notransaccion: 1 })
-      .lean();
-
-    const saldoTotal = Number(
-      facturas.reduce((acc, f) => acc + Number(f.saldo || 0), 0).toFixed(2)
-    );
-    const first = facturas[0];
-
-    res.json({
-      empresa: empresa || null,
-      codcliente,
-      cliente: first?.nombreclie || first?.razonsocial || '',
-      facturas,
-      abonos,
-      saldoTotal,
-    });
-  } catch (err) {
-    res.status(500).json({ message: 'Error generando estado de cuenta', error: err.message });
-  }
-});
 // ============================================================================
 // 🔹 EXPORTAR FACTURAS POR RANGO DE FECHAS
 // ============================================================================
@@ -5229,7 +4585,7 @@ if ( diffInDays <= 5 ) {
             const updatedFacturaAnular = await FacturaHead.findByIdAndUpdate(
                  id,
                  { $set: { estado : "E" }},
-                 { returnDocument: 'after', runValidators: true }
+                 { new: true, runValidators: true }
              );
              
             // 🔹 REVERTIR INVENTARIO LOCALMENTE
@@ -5336,13 +4692,12 @@ app.post('/api/ventas/facturas/completa', async (req, res) => {
             nombreclie: head.nombreclie,
             ruccliente: head.ruccliente,
             codvendedor: head.codvendedor,
-            retenedor : head.retenedor,
             tipocontribuyente: head.tipocontribuyente,
             detallefactura: detallefacturaJson,
             estado: 'A',
             fechaCreacion: fechasistema,
             fechaActualizacion: fechasistema,
-            subtotal1: 0, impuesto: 0, subtotal2: 0, total: 0, saldo:0, montoretencion : 0
+            subtotal1: 0, impuesto: 0, subtotal2: 0, total: 0
         });
         
         const detallesPreparados = detalles.map(detalle => ({
@@ -5396,9 +4751,6 @@ app.put('/api/ventas/facturas/completa/:nofactura', async (req, res) => {
         let existingHead = await FacturaHead.findOne({ 
             nofactura: nofacturaUpper
         });
-        if(head.condiciones !== "1"){
-          head.saldo = parseFloat(head.total).toFixed(2);  
-        }
         
         let headFinal;
         if (!existingHead) {
@@ -5422,24 +4774,19 @@ app.put('/api/ventas/facturas/completa/:nofactura', async (req, res) => {
                 estado: 'A',
                 fechaCreacion: fechasistema,
                 fechaActualizacion: fechasistema,
-                retenedor : head.retenedor,
-                montoretencion : head.montoretencion || 0,
                 subtotal1: head.subtotal1 || 0,
                 descuento: head.descuento || 0,
                 impuesto: head.impuesto || 0,
                 subtotal2: head.subtotal2 || 0,
-                total: head.total || 0,
-                saldo : head.saldo || 0
+                total: head.total || 0
             });
         } else {
-            const updateData = { 
-                 montoretencion : head.montoretencion || 0,
+            const updateData = {
                 subtotal1: head.subtotal1 || 0,
                 descuento: head.descuento || 0,
                 impuesto: head.impuesto || 0,
                 subtotal2: head.subtotal2 || 0,
                 total: head.total || 0,
-                saldo : head.saldo || 0,
                 montoretencion: head.montoretencion || 0,
                 detallefactura: head.detallefactura || '[]',
                 fechaActualizacion: fechasistema
@@ -5558,16 +4905,6 @@ app.put('/api/ventas/facturas/completa/:nofactura', async (req, res) => {
         console.error('❌ Error PUT /api/ventas/facturas/completa:', error);
         res.status(500).json({ success: false, message: 'Error al guardar factura', error: error.message });
     }
-}); 
-
-// Backend Express.js
-app.post('/api/quick-replies/:id/use', async (req, res) => {
-  try {
-    await QuickReply.findByIdAndUpdate(req.params.id, { $inc: { usoCount: 1 } });
-    res.json({ success: true }); // ← Solo devuelve success, no data
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
 });
 
 // ───────── ENVIAR A FACTTORY CORP (SOAP - Placeholder) ─────────
@@ -5578,12 +4915,11 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
     try {
         const { nofactura } = req.params;
         const nofacturaUpper = nofactura.toUpperCase();
-console.log("Entrando a ENviar-Thefactory en Ventas /api/ventas/facturas/enviar-thefactory ");
-console.log(" Cargarr Cabecera de la factura creada ")
+
         // 1. OBTENER DATOS DESDE ATLAS DB
         const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
         if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
-console.log("Cargar detalle de la factura creada ");
+
         const detalles = await FacturaDetalle.find({ nofactura: nofacturaUpper });
         if (!detalles || detalles.length === 0) return res.status(400).json({ success: false, message: 'La factura no tiene detalles' });
 
@@ -5591,13 +4927,13 @@ console.log("Cargar detalle de la factura creada ");
         if (!empresa) return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
 
         const tablaUbicacion = await Ubicacion.find({});
-console.log("Cargar Tabla de Ubicación ");
+
         // 2. PREPARAR VARIABLES (Mapeo desde tu Schema de Mongoose)
         const escapeXml = (unsafe) => {
             if (!unsafe) return '';
             return String(unsafe).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
         };
-console.log(" Almacenar las variables de la factura electronica a enviar ");
+
         const wkimptocontrol = factura.impuesto || 0;
         const fechaEmision = factura.fechaEmision;
         const fechaSalida =  factura.fechaSalida;
@@ -5615,9 +4951,13 @@ console.log(" Almacenar las variables de la factura electronica a enviar ");
         let feemailprt = factura.correocliefe || '';
         
         // Reemplazo de variable global gcorreo2
-    
+        if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
         let fenundocfiscal = factura.nofactura;
-        var fetiempopago = "1";
+        var fetiempopago = "";
+        var condicionventatmp = factura.condiciones; 
+        if (condicionventatmp !== null){
+         fetiempopago = condicionventatmp;
+        }
         var feubicacion = "8-8-6"; var feprovincia = "PANAMA"; var fedistrito = "PANAMA"; var fecorregimiento = "BETHANIA";
         if (fetipoclientefe === "03") {
             feubicacion = factura.ubicacionid || feubicacion;
@@ -5628,7 +4968,7 @@ console.log(" Almacenar las variables de la factura electronica a enviar ");
         let fesucursalemisor = empresa.codigosucemisor || "001";
         let fetokenempresa = (empresa.tokenempresa || "").trim();
         let fetokenclave = (empresa.tokenclave || "").trim();
-console.log(" Cargar el SOAP ");
+
         // 3. CONSTRUIR XML SOAP (Sintaxis XML corregida)
         let xmlniv1 = `
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:ser="http://schemas.datacontract.org/2004/07/Services.ObjComprobante.v1_0">
@@ -5658,7 +4998,7 @@ console.log(" Cargar el SOAP ");
         let xmlistseg = "\n<ser:listaItems>\n";
         let xmlenviarlist = "";
         let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0;
-console.log("Iniciando el for de los detalles de la factura ");
+
         for (let det of detalles) {
             let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
             let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
@@ -5699,6 +5039,7 @@ console.log("Iniciando el for de los detalles de la factura ");
             if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
             let wentrega = wpormayor * wcantidaditem;
             wtotaldefactura += wtotlinitem;
+
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
 <ser:codigo>${escapeXml(det.codproducto)}</ser:codigo><ser:unidadMedida>und</ser:unidadMedida>
@@ -5750,28 +5091,27 @@ console.log("Iniciando el for de los detalles de la factura ");
         var fevalorcuota = parseFloat(wtotaldefactura).toFixed(2);
         var fevalorecibido = parseFloat(wtotaldefactura).toFixed(2);
 
-console.log(" Condicones es >>>>>>>>>> ",factura.condiciones);
+        if (factura.condiciones != "1") {
+            var addDays = (days) => {
+                var d = new Date();
+                d.setDate(d.getDate() + days);
+                return dayjs(d.toLocaleDateString("en-US"));
+            };
+            if (factura.condiciones == "2") {
+                fefechavenceplazo = addDays(30).format();
+                fecuotadepagocre = fevalorcuota;
+            } else if (factura.condiciones == "3") {
+                fefechavenceplazo = addDays(45).format();
+                fecuotadepagocre = fevalorcuota;
+            } else if (factura.condiciones == "4") {
+                fefechavenceplazo = addDays(60).format();
+                fecuotadepagocre = fevalorcuota;
+            } else if (factura.condiciones == "5") {
+                fefechavenceplazo = addDays(90).format();
+                fecuotadepagocre = fevalorcuota;
+            }
+        }
 
-     if (factura.condiciones !== "1") {
-    fetiempopago = "2";
-
-    const dias = CONDICIONES_DIAS[factura.condiciones];
-    if (dias) {
-        // base = invoice issue date, keep its time-of-day, shift the offset to Panamá
-        const base = factura.fechafactura ? dayjs(factura.fechafactura) : dayjs();
-        fefechavenceplazo = base
-            .add(dias, "day")
-            .utcOffset(-300)
-            .format();                        // "2022-08-21T10:37:38-05:00"
-        fecuotadepagocre  = fevalorcuota;
-    } else {
-        // unknown conditions value — decide what to do (log, skip, default…)
-        fefechavenceplazo = factura.fechafactura
-            ? dayjs(factura.fechafactura).utcOffset(-300).format()
-            : dayjs().utcOffset(-300).format();
-    }
-}
-console.log("Cargar los valores de Subtotales para generar la factura ");
         var xmltotal = `<ser:totalesSubTotales>
 <ser:totalPrecioNeto>${wtotalprecioneto.toFixed(2)}</ser:totalPrecioNeto>
 <ser:totalITBMS>${wtotalitbms.toFixed(2)}</ser:totalITBMS>
@@ -5781,16 +5121,7 @@ console.log("Cargar los valores de Subtotales para generar la factura ");
 <ser:totalTodosItems>${wtotaldefactura.toFixed(2)}</ser:totalTodosItems>
 <ser:listaFormaPago><ser:formaPago><ser:formaPagoFact>${factura.formapago || '01'}</ser:formaPagoFact>
 <ser:valorCuotaPagada>${wtotaldefactura.toFixed(2)}</ser:valorCuotaPagada></ser:formaPago></ser:listaFormaPago>\n`;
-var xmlcreditopago = "";
-if (factura.condiciones != "1"){
-   xmlcreditopago = `<ser:listaPagoPlazo>
-                  <ser:pagoPlazo>
-                     <ser:fechaVenceCuota>${fefechavenceplazo}</ser:fechaVenceCuota>
-                     <ser:valorCuota>${fecuotadepagocre}</ser:valorCuota>
-                  </ser:pagoPlazo>
-               </ser:listaPagoPlazo>\n`
-    xmltotal = xmltotal + xmlcreditopago;           
-}
+
         let xmlineareten = ""; let montoreten = 0;
         if (factura.retenedor && factura.retenedor !== "0") {
             let tasareten = ["1", "3"].includes(factura.retenedor) ? 100 : (["2", "4", "7"].includes(factura.retenedor) ? 50 : 0);
@@ -5802,98 +5133,78 @@ if (factura.condiciones != "1"){
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
         // 4. EJECUTAR LLAMADA SOAP (CORREGIDO: La promesa ahora resuelve correctamente)
-     // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
-    let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+      let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
     
-    // ✅ 1. Crear AbortController con timeout de 120 segundos (TheFactory puede ser lento)
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos
+    const soapResponse = await fetch(soapUrl, {
+        method: 'POST',
+        body: xmlenviar,
+        headers: {
+            'User-Agent': 'NODEJS-FETCH',
+            'Content-Type': 'text/xml;charset=utf-8',
+            'SOAPAction': 'http://tempuri.org/IService/Enviar'
+        }
+    });
 
-    try {
-        const soapResponse = await fetch(soapUrl, {
-            method: 'POST',
-            body: xmlenviar,
-            headers: {
-                'User-Agent': 'NODEJS-FETCH',
-                'Content-Type': 'text/xml;charset=utf-8',
-                'SOAPAction': 'http://tempuri.org/IService/Enviar'
+    if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
+
+    const bodyXml = await soapResponse.text();
+    
+    const extractTag = (xml, tag) => {
+        const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+        const match = xml.match(regex);
+        return match ? match[1].trim() : "";
+    };
+
+    const resultadoSOAP = {
+        cufeHandle: extractTag(bodyXml, "cufe"),
+        qrHandle: extractTag(bodyXml, "qr").replace(/amp;/g, ''),
+        codigoHandle: extractTag(bodyXml, "codigo"),
+        msgHandle: extractTag(bodyXml, "mensaje"),
+        fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
+        protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
+    };
+
+    // 4. VALIDAR, GUARDAR EN ATLAS DB Y RESPONDER A KOTLIN
+    if (resultadoSOAP.codigoHandle === "200") {
+        const today = new Date().toISOString().slice(0, 10);
+        
+        // ✅ GUARDAR CAE, QR Y ESTADO EN MONGODB ATLAS
+        const facturaActualizada = await FacturaHead.findByIdAndUpdate(
+            factura._id,
+            {
+                $set: {
+                    facturaelectronica: resultadoSOAP.cufeHandle,
+                    facturaqr: resultadoSOAP.qrHandle,
+                    fechaEmision: today,
+                    fechaSalida: today,
+                    fechadgiauto: resultadoSOAP.fecharecepHandle,
+                    autorizandgi: resultadoSOAP.protocoloHandle,
+                    estado: 'A',
+                    fechaActualizacion: new Date().toISOString()
+                }
             },
-            signal: controller.signal // ✅ 2. Pasar la señal al fetch para poder cancelarlo
+            { new: true } // Devuelve el documento ya actualizado
+        );
+           await descontarFolioPAC();
+        // ✅ DEVOLVER LA FACTURA COMPLETA (Kotlin mapeará esto a FacturaHead automáticamente)
+        return res.status(200).json({
+            success: true,
+            message: 'Factura electrónica aceptada por TheFactory',
+            data: facturaActualizada 
         });
-
-        clearTimeout(timeoutId); // ✅ 3. Limpiar el timeout si la respuesta llegó a tiempo
-
-        if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
-
-        const bodyXml = await soapResponse.text();
-        
-        const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
-            const match = xml.match(regex);
-            return match ? match[1].trim() : "";
-        };
-
-        const resultadoSOAP = {
-            cufeHandle: extractTag(bodyXml, "cufe"),
-            qrHandle: extractTag(bodyXml, "qr").replace(/amp;/g, ''),
-            codigoHandle: extractTag(bodyXml, "codigo"),
-            msgHandle: extractTag(bodyXml, "mensaje"),
-            fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
-            protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
-        };
-        
-        console.log("Conseguir la respuesta del SOAP ", resultadoSOAP);
-        console.log("Codigo Handle >>>>>>>>>  ", resultadoSOAP.codigoHandle);
-
-        // 5. VALIDAR, GUARDAR EN ATLAS DB Y RESPONDER A KOTLIN
-        if (resultadoSOAP.codigoHandle === "200") {
-            const today = new Date().toISOString().slice(0, 10);
-            
-            // ✅ GUARDAR CAE, QR Y ESTADO EN MONGODB ATLAS
-            const facturaActualizada = await FacturaHead.findByIdAndUpdate(
-                factura._id,
-                {
-                    $set: {
-                        facturaelectronica: resultadoSOAP.cufeHandle,
-                        facturaqr: resultadoSOAP.qrHandle,
-                        fechaEmision: today,
-                        fechaSalida: today,
-                        fechadgiauto: resultadoSOAP.fecharecepHandle,
-                        autorizandgi: resultadoSOAP.protocoloHandle,
-                        estado: 'A',
-                        fechaActualizacion: new Date().toISOString()
-                    }
-                },
-                { returnDocument: 'after' } // Devuelve el documento ya actualizado
-            );
-            
-            console.log("LLamar a descontar el folio ");
-            await descontarFolioPAC();
-            
-            // ✅ DEVOLVER LA FACTURA COMPLETA (Kotlin mapeará esto a FacturaHead automáticamente)
-            return res.status(200).json({
-                success: true,
-                message: 'Factura electrónica aceptada por TheFactory',
-                data: facturaActualizada 
-            });
-            
-        } else {
+    }    // Si TheFactory la rechaza
+       else {
             // Si TheFactory la rechaza
-            console.log(" Entrando a Rechaza por codigo no 200 ");
-            await FacturaHead.findByIdAndUpdate(
-                factura._id, 
-                { $set: { estado: 'Rechazada' } },
-                { returnDocument: 'after' }
-            );
+            await FacturaHead.findByIdAndUpdate(factura._id, { $set: { estado: 'Rechazada' } });
             
             // 🔹 REVERTIR INVENTARIO (Al ser rechazada, no se debe descontar nada)
             for (const det of detalles) {
                 if (det.codproducto) {
                     await Inventariosede.findOneAndUpdate(
                         { idinventario: det.codproducto },
-                        { $inc: { cantidispo: (det.cantidad || 0) } }, // ✅ Sumamos lo que se había restado
-                        { returnDocument: 'after' }
-                    );
+                        { $inc: { cantidispo: (det.cantidad || 0) } 
+                    } // Sumamos lo que se había restado
+                    ),  { returnDocument: 'after' }
                 }
             }
             
@@ -5903,38 +5214,11 @@ if (factura.condiciones != "1"){
                 data: null
             });
         }
-        
-    } catch (error) {
-        clearTimeout(timeoutId); // ✅ 4. Limpiar timeout también en caso de error
-        
-        // ✅ Manejo específico del error de Timeout
-        if (error.name === 'AbortError') {
-            console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
-            return res.status(504).json({ 
-                success: false, 
-                message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.' 
-            });
-        }
-        
-        console.error('❌ Error enviar-Thefactory:', error);
-        return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
-    } 
-
-     } catch (error) {
-        clearTimeout(timeoutId); // ✅ 4. Limpiar timeout también en caso de error
-        
-        // ✅ Manejo específico del error de Timeout
-        if (error.name === 'AbortError') {
-            console.error('⏰ TIMEOUT: TheFactory tardó más de 120 segundos en responder');
-            return res.status(504).json({ 
-                success: false, 
-                message: 'Timeout: TheFactory no respondió en 120 segundos. Por favor, intente nuevamente.' 
-            });
-        }
-        
-        console.error('❌ Error enviar-Thefactory:', error);
-        return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
     }
+ catch (error) {
+    console.error('❌ Error enviar-Thefactory:', error);
+    return res.status(500).json({ success: false, message: 'Error interno', error: error.message });
+}
  
 });
 
@@ -5975,8 +5259,7 @@ await EmpresaConfig.findByIdAndUpdate(empresa._id, {
             fechacredito: formatLocalYmd(new Date()),
             estado: 'A',
             tipoNota: tipoNota,
-            total: tipoNota === '2' ? (montoTotal || 0) : head.total,
-            saldo : head.total
+            total: tipoNota === '2' ? (montoTotal || 0) : head.total
         });
 
         if (tipoNota === '1' && detalles && detalles.length > 0) {
@@ -6101,7 +5384,7 @@ app.post('/api/ventas/facturas/completa', async (req, res) => {
             estado: 'A',
             fechaCreacion: fechasistema,
             fechaActualizacion: fechasistema,
-            subtotal1: 0, impuesto: 0, subtotal2: 0, total: 0, saldo : 0, montoretencion : 0
+            subtotal1: 0, impuesto: 0, subtotal2: 0, total: 0
         });
         
         const detallesPreparados = detalles.map(detalle => ({
@@ -6195,7 +5478,7 @@ let xmlanular   = `
         </soapenv:Body>
      </soapenv:Envelope>`;
 
-        const soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmlanular,
@@ -6236,7 +5519,7 @@ let xmlanular   = `
             const facturaActualizada = await FacturaHead.findByIdAndUpdate(
                 factura._id, 
                 { $set: { estado: 'E' } }, 
-                { returnDocument: 'after' }
+                { new: true }
             );
              await descontarFolioPAC();
             return res.status(200).json({
@@ -6268,47 +5551,6 @@ let xmlanular   = `
     }
 });
 
-// ───────── ANULAR FACTURA ─────────
-// ============================================================================
-// 🔹 ANULAR FACTURA ELECTRÓNICA (SOAP TheFactory HKA + INVENTARIO)
-// ============================================================================
-app.post('/api/ventas/facturas/remove/:nofactura', async (req, res) => {
-    try {
-        const { nofactura } = req.params;
-        const nofacturaUpper = nofactura;
-        // 1. OBTENER FACTURA
-        const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
-        if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
-
-        const detalles = await FacturaDetalle.find({ nofactura: nofacturaUpper });
-        for (const det of detalles) {
-                if (det.codproducto) {
-                    await Inventariosede.findOneAndUpdate(
-                        { idinventario: det.codproducto },
-                        { $inc: { cantidispo: (det.cantidad || 0) }
-                     },
-                      { returnDocument: 'after' }  // 🔹 CAMBIO: Sumamos en lugar de restar
-                    );
-                }
-            }
-const deletedFactura = await FacturaHead.findOneAndDelete({ nofactura: nofacturaUpper });
-const deleteDetalleRecords = async (nofacturaUpper) => {
-  try {
-    // Deletes all records matching the given no_factura
-    const result = await FacturaDetalle.deleteMany({ nofactura: nofacturaUpper });  
-    console.log(`${result.deletedCount} records were deleted.`);
-    return result;
-  } catch (error) {
-    console.error("Error deleting records:", error);
-  }
-  return;
-};      
-} catch (error) {
-        console.error('❌ Error remover factura rechazada:', error);
-        res.status(500).json({ success: false, message: 'Error interno al remover factura', error: error.message });
-    }
-});
-
 // ============================================================================
 // 🔹 ENVIAR NOTA DE CRÉDITO A THEFACTORY CORP (SOAP)
 // 🔹 tipodocumento: "04" = Transacción, "06" = Monto
@@ -6318,7 +5560,6 @@ try {
 const { nofactura } = req.params;
 const { tipoNota, motivo, detalles, montoTotal } = req.body;
 const nofacturaUpper = nofactura;
-const today = new Date().toISOString().slice(0, 10);
     // 1. OBTENER FACTURA ORIGINAL Y VALIDAR
     console.log(`🔍 [Paso 1] Buscando Factura Original Nota credito: "${nofactura}"...`);
 const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
@@ -6411,8 +5652,8 @@ var resultado = totalNC - impuestoNC
          fechafactura: factura.fechafactura,
          fechacredito: fechasistema,
          fechavencimiento: factura.fechavencimiento,
-         fechaEmision: today,
-         fechaSalida: today,
+         fechaEmision: fechaEmisiontmp,
+         fechaSalida: fechaSalidatmp,
          tipoclientefe: factura.tipoclientefe,
          codcliente: factura.codcliente,
          idglobalcorpo: factura.idglobalcorporp,
@@ -6465,7 +5706,7 @@ var resultado = totalNC - impuestoNC
          impuesto: impuestoNC,
          subtotal2: resultado,
          total: totalNC,
-         saldo: totalNC,
+         saldo: 0,
          nombreclie: factura.nombreclie,
          asignadoa: "",
          cedulasignadoa:  " ",
@@ -6552,8 +5793,9 @@ console.log(`🔍 [Paso 6] Creando xml para enviar a the factory `);
      let ferazonsocialprt = factura.razonsocial || '';
      let fedireccionprt = factura.direccioncontribuyente || 'PANAMA';
      let feemailprt = factura.correocliefe;
-     var fetiempopago = "2";
      let fefechaemision = factura.fechaemision;
+     if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
+
      let fenundocfiscal = nocredito;
      var fetiempopago = "";
      var condicionventatmp = factura.condiciones;
@@ -6743,7 +5985,7 @@ for (let det of itemsParaSoap) {
     xmlenviarlist += `<ser:item>
 <ser:descripcion>${det.descripcion}  Empaque(${wentrega})</ser:descripcion>
 <ser:codigo>${det.codproducto}</ser:codigo>
-<ser:unidadMedida>um</ser:unidadMedida>
+<ser:unidadMedida>${det.unidad}</ser:unidadMedida>
 <ser:cantidad>${wcantidaditem.toFixed(2)}</ser:cantidad>
 <ser:fechaFabricacion>${wfechafabricafinal}</ser:fechaFabricacion>
 <ser:fechaCaducidad>${wfechaexpirafinal}</ser:fechaCaducidad>
@@ -6878,7 +6120,7 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
      
 
      // 7. EJECUTAR LLAMADA SOAP
-     let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+     let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
      const soapResponse = await fetch(soapUrl, {
          method: 'POST',
          body: xmlenviar,
@@ -6927,7 +6169,7 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
                         fechaActualizacion: new Date().toISOString()
                     }
                 },
-                { returnDocument: 'after' }
+                { new: true }
             );
             
             // 🔹 SUMAR INVENTARIO SI ES NOTA DE CRÉDITO POR UNIDADES (tipoNota === "1")
@@ -7016,8 +6258,7 @@ await EmpresaConfig.findByIdAndUpdate(empresa._id, {
             fechacredito: formatLocalYmd(new Date()),
             estado: 'A',
             tipoNota: tipoNota,
-            total: tipoNota === '2' ? (montoTotal || 0) : head.total,
-            saldo : head.total
+            total: tipoNota === '2' ? (montoTotal || 0) : head.total
         });
 
         if (tipoNota === '1' && detalles && detalles.length > 0) {
@@ -7121,7 +6362,7 @@ await EmpresaConfig.findByIdAndUpdate(empresa._id, {
 });
 
 const tablaUbicacion = await Ubicacion.find({});
-const today = new Date().toISOString().slice(0, 10);
+
 // 2. GENERAR FECHAS
 var fechasistema = formatLocalYmd(new Date());
 const fechaEmisiontmp = getPanamaISODate(factura.fechaEmision || new Date());
@@ -7133,6 +6374,10 @@ const regexPanamaDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00$/;
 if (!regexPanamaDate.test(fechaEmisiontmp)) {
     console.error("❌ EL FORMATO DE FECHA ES INCORRECTO:", fechaEmisiontmp);
 }
+
+
+
+
 const fetipodocumento = tipoNota === "1" ? "05" : "07";
 
         // 3. CREAR REGISTROS EN BD - NOTA DEBITO HEAD
@@ -7164,8 +6409,8 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
             fechafactura: factura.fechafactura,
             fechadebito: fechasistema,
             fechavencimiento: factura.fechavencimiento,
-            fechaEmision: today,
-            fechaSalida: today,
+            fechaEmision: fechasistema,
+            fechaSalida: fechasistema,
             formatocafe: factura.formatocafe,
             entregacafe: factura.entregacafe,
             procesogeneracion: factura.procesogeneracion,
@@ -7245,7 +6490,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
                 cantidad: 1,
                 descripcion: motivo || 'Nota de Débito por Monto',
                 precio: montoTotal || 0,
-                unidad: 'um',
+                unidad: 'UND',
                 hora: new Date().toLocaleTimeString()
             });
         }
@@ -7266,6 +6511,9 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         let ferazonsocialprt = factura.razonsocial || '';
         let fedireccionprt = factura.direccioncontribuyente || 'PANAMA';
         let feemailprt = factura.correocliefe;
+
+        if (empresa.emailempresa && empresa.emailempresa !== "00") feemailprt = empresa.emailempresa;
+
         let fenundocfiscal = nodebito;
         var fetiempopago = "";
         var condicionventatmp = factura.condiciones;
@@ -7350,7 +6598,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
                 impuesto1: factura.impuesto1 || 7,
                 impuesto2: factura.impuesto2 || 0,
                 impuesto3: factura.impuesto3 || 0,
-                unidad: 'um',
+                unidad: 'UND',
                 modelo: '',
                 acabados: '',
                 fechafabricacion: fechasistema,
@@ -7369,7 +6617,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
                 impuesto1: factura.impuesto1 || 7,
                 impuesto2: factura.impuesto2 || 0,
                 impuesto3: factura.impuesto3 || 0,
-                unidad: d.unidad || 'um',
+                unidad: d.unidad || 'UND',
                 modelo: '',
                 acabados: '',
                 fechafabricacion: fechasistema,
@@ -7422,7 +6670,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
             xmlenviarlist += `<ser:item>
 <ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
 <ser:codigo>${escapeXml(det.codproducto)}</ser:codigo>
-<ser:unidadMedida>um</ser:unidadMedida>
+<ser:unidadMedida>${det.unidad || 'und'}</ser:unidadMedida>
 <ser:cantidad>${wcantidaditem.toFixed(2)}</ser:cantidad>
 <ser:fechaFabricacion>${wfechafabricafinal}</ser:fechaFabricacion>
 <ser:fechaCaducidad>${wfechaexpirafinal}</ser:fechaCaducidad>\n`;
@@ -7475,7 +6723,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
         // 7. EJECUTAR LLAMADA SOAP
-        let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmlenviar,
@@ -7530,7 +6778,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
                         fechaActualizacion: new Date().toISOString()
                     }
                 },
-                { returnDocument: 'after' }
+                { new: true }
             );
 
             // Agregar al historial de la factura original
@@ -7738,7 +6986,7 @@ app.put('/api/compras/gastos/head/:id', async (req, res) => {
         delete updateData._id;
         delete updateData.codigogasto;
 
-        const actualizado = await GastoHead.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+        const actualizado = await GastoHead.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
         if (!actualizado) return res.status(404).json({ success: false, message: 'Gasto no encontrado' });
 
         res.json({ success: true, message: '✅ Gasto actualizado', data: actualizado });
@@ -8258,7 +7506,7 @@ app.put('/api/compras/completa/:nodocumento', async (req, res) => {
         const headActualizada = await ComprasHead.findOneAndUpdate(
             { nodocumento },
             { $set: head },
-            { returnDocument: 'after', session }
+            { new: true, session }
         );
 
         // Reemplazar detalles
@@ -8563,7 +7811,7 @@ app.post('/api/ventas/notascredito/aplicar/:nocredito', async (req, res) => {
                     fechaActualizacion: new Date().toISOString()
                 }
             },
-            { returnDocument: 'after', session }
+            { new: true, session }
         );
 
         await session.commitTransaction();
@@ -8742,7 +7990,7 @@ app.put('/api/config/formapago/:id', async (req, res) => {
         updateData.fechaActualizacion = new Date().toISOString();
         if (updateData.descripcion) updateData.descripcion = updateData.descripcion.trim().toUpperCase();
 
-        const actualizado = await FormaPago.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
+        const actualizado = await FormaPago.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
         if (!actualizado) return res.status(404).json({ success: false, message: 'Forma de pago no encontrada' });
         
         res.json({ success: true, message: '✅ Forma de pago actualizada', data: actualizado });
@@ -8767,153 +8015,6 @@ app.delete('/api/config/formapago/:id', async (req, res) => {
         res.status(500).json({ success: false, message: 'Error al eliminar', error: error.message });
     }
 });
-//
-app.get('/api/ventas/formapago/:codigo', async (req, res) => {
-  try {
-    const { codigo } = req.params;
-    console.log("Codigo Pago a buscar ",codigo ); 
-     const formasPago = await FormaPago.findOne({codigo:codigo}).sort({ codigo: 1 });
-    console.log("Respuesta Forma Pago ",formasPago);
-        if (!formasPago) return res.status(404).json({ success: false, message: 'Forma Pago no encontrado' });
-    res.json({ success: true, message: 'Forma Pago obtenido', data: formasPago });
-  } catch (error) {
-    console.error('❌ Error GET /api/ventas/formapago/:codigo', error);
-    res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
-  }
-});
-
-app.get('/api/reportes/itbms', async (req, res) => {
-  const { mes } = req.query;                     // "2026-01"
-  const [year, month] = mes.split('-').map(Number);
-  const inicio = `${mes}-01`;
-  const fin = new Date(year, month, 0).toISOString().split('T')[0];
-
-  const [ventas, compras, gastos] = await Promise.all([
-    FacturaHead.find({ fechafactura: { $gte: inicio, $lte: fin } }).lean(),
-    ComprasHead.find({ fechadocumento: { $gte: inicio, $lte: fin } }).lean(),
-    GastoTrans.find({ fechafactura: { $gte: inicio, $lte: fin } }).lean()
-  ]);
-
-  const ventasMapped = ventas.map(v => {
-    const itbms = v.impuesto || 0;
-    const ret   = v.montoretencion || 0;
-    return {
-      Fecha: v.fechafactura,
-      Cliente: v.razonsocial || v.nombreclie,
-      'RUC + DV': `${v.ruccliente}-${v.digitoverificadoruc}`,
-      Subtotal1: v.subtotal1,
-      Descuento: v.descuento,
-      Subtotal2: v.subtotal2,
-      ITBMS: itbms,
-      Retencion: ret,
-      'ITBMS Neto': +(itbms - ret).toFixed(2),
-      Total: v.total,
-      Saldo: v.saldo
-    };
-  });
-
-  const comprasMapped = compras.map(c => ({
-    Fecha: c.fechadocumento,
-    'No. Documento': c.nodocumento,
-    Proveedor: c.nombreproveedor,
-    RUC: c.rucproveedor,
-    Subtotal1: c.subtotal1,
-    Descuento: c.descuento,
-    Subtotal2: c.subtotal2,
-    ITBMS: c.impuesto || 0,
-    Total: c.total,
-    Saldo: c.saldo
-  }));
-
-  const gastosMapped = gastos.map(g => ({
-    Fecha: g.fechafactura || g.fechatran,
-    'Código Gasto': g.codigogasto,
-    Descripción: g.descriptran,
-    Beneficiario: g.nombrempresa,
-    RUC: g.rucgasto,
-    Impuesto: g.impuesto || 0,
-    Monto: g.monto
-  }));
-
-  // ── Summary ───────────────────────────────────────────────
-  const sum = (arr, key) => arr.reduce((s, r) => s + (r[key] || 0), 0);
-
-  const debitoFiscal   = sum(ventasMapped, 'ITBMS');
-  const retenciones    = sum(ventasMapped, 'Retencion');
-  const creditoCompras = sum(comprasMapped, 'ITBMS');
-  const creditoGastos  = sum(gastosMapped, 'Impuesto');
-  const netoAPagar     = +(debitoFiscal - retenciones - creditoCompras - creditoGastos).toFixed(2);
-
-  res.json({
-    mes,
-    resumen: {
-      debitoFiscalVentas: +debitoFiscal.toFixed(2),
-      retencionesSufridas: +retenciones.toFixed(2),
-      creditoFiscalCompras: +creditoCompras.toFixed(2),
-      creditoFiscalGastos: +creditoGastos.toFixed(2),
-      itbmsNetoAPagar: netoAPagar,
-      tipo: netoAPagar >= 0 ? 'A_PAGAR' : 'CREDITO_A_FAVOR'
-    },
-    ventas: ventasMapped,
-    compras: comprasMapped,
-    gastos: gastosMapped
-  });
-});
-
-// ============================================================================
-// 🔥 INICIALIZACIÓN DEL SERVIDOR
-// ============================================================================
-// ============================================================================
-// 🔹 RUTAS: WHATSAPP ARM
-// ============================================================================
-const whatsappController = require('./controllers/whatsapp');
-whatsappController(app);  // ✅ Esto inyecta 'app' y registra las rutas
-
-// ============================================================================
-// 🔹 CATCH-ALL 404 (Debe ir ANTES del manejador de errores 500)
-// ============================================================================
-app.use((req, res) => {
-    res.status(404).json({ 
-        success: false, 
-        message: `Endpoint no encontrado: ${req.method} ${req.originalUrl}` 
-    });
-});
-
-// ============================================================================
-// 🔹 MANEJADOR DE ERRORES GLOBALES (Debe ser el ÚLTIMO middleware)
-// ============================================================================
-app.use((err, req, res, next) => {
-    console.error("❌ Error no manejado:", err);
-    res.status(500).json({
-        success: false,
-        message: "Error interno del servidor",
-        error: process.env.NODE_ENV === 'development' ? err.message : undefined
-    });
-});
-
-const PORT = process.env.PORT || 3000;
-// ============================================================================
-// 🔹 AUTO-CONEXIÓN WHATSAPP AL INICIAR EL SERVIDOR
-// ============================================================================
-const whatsappService = require('./controllers/whatsappService');
-
-// Intentar conectar automáticamente al iniciar
-(async () => {
-    try {
-        console.log('🔄 Intentando conectar WhatsApp automáticamente...');
-        await whatsappService.whatsappService.connect();
-        console.log('✅ WhatsApp conectado automáticamente');
-    } catch (error) {
-        console.error('❌ Error conectando WhatsApp automáticamente:', error.message);
-        console.log('⚠️ Deberás conectar manualmente desde la app Android');
-    }
-})();
-app.listen(PORT, () => {
-  console.log(`🚀 Servidor corriendo en puerto ${PORT}`);
-  console.log(`📡 Endpoints activos: /api/health, /api/dashboard, /api/empresa, /api/inventarios/categorias`);
-});
-//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
 // ============================================================================
 // 🔹 HELPER: FORMATO DE FECHA ESTRICTO PARA PANAMÁ (UTC-5) - VERSIÓN INFALIBLE
 // ============================================================================
@@ -9024,6 +8125,31 @@ async function actualizarTotalesCabecera(nocotiza) {
     console.error('❌ Error en actualizarTotalesCabecera:', error);
   }
 }
+
+// ============================================================================
+// 🔥 INICIALIZACIÓN DEL SERVIDOR
+// ============================================================================
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: `Endpoint no encontrado: ${req.method} ${req.originalUrl}` });
+});
+
+app.use((err, req, res, next) => {
+  console.error("❌ Error no manejado:", err);
+  res.status(500).json({
+    success: false,
+    message: "Error interno del servidor",
+    error: process.env.NODE_ENV === 'development' ? err.message : undefined
+  });
+});
+
+
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Servidor corriendo en puerto ${PORT}`);
+  console.log(`📡 Endpoints activos: /api/health, /api/dashboard, /api/empresa, /api/inventarios/categorias`);
+});
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     function formatDate(date) {
         var d = new Date(date),
                 month = '' + (d.getMonth() + 1),
@@ -9045,111 +8171,83 @@ async function actualizarTotalesCabecera(nocotiza) {
             return `${year}-${month}-${day}`;
 }
 /**
- * Determina el código de tipo de cliente según tipoRuc y la estructura del RUC.
+ * Determina el código de tipo de cliente según tipoRuc y la estructura del RUC (sin DV).
  *
  * @param {number|string} tipoRuc - 1: Persona Natural, 2: Persona Jurídica
- * @param {string} ruc - Número de RUC (Ej: "8-NT-1-10284", "E-3-123-4567")
+ * @param {string} ruc - Número de RUC sin DV (Ej: "8-765-4321", "155699999-2-2023")
  * @returns {string} "01" Contribuyente | "02" Consumidor final | "03" Gobierno | "04" Extranjero
  */
 function determinarTipoCliente(tipoRuc, ruc) {
-  const TIPO_CLIENTE = Object.freeze({
-    CONTRIBUYENTE: '01',
-    CONSUMIDOR_FINAL: '02',
-    GOBIERNO: '03',
-    EXTRANJERO: '04',
-  });
+ const TIPO_CLIENTE = Object.freeze({
+  CONTRIBUYENTE: '01',
+  CONSUMIDOR_FINAL: '02',
+  GOBIERNO: '03',
+  EXTRANJERO: '04',
+});
 
-  const REGEX = Object.freeze({
-    // Persona Natural (tipoRuc = 1)
-    naturalExtranjero: /^(E|N|PE)-\d{1,2}-\d{4,7}$/,          // ✅ E-3-123-4567, N-8-4567
-    naturalNacional:   /^(\d{1,2}|\d{1}N|AV|PI|PA)-\d{1,5}-\d{1,6}$/, // 8-765-4321
-    naturalResidente:  /^(E|N|PE)-\d{1,2}-\d{4,7}$/,          // ✅ E-8-123456
+const REGEX = Object.freeze({
+  // Persona Natural (tipoRuc = 1)
+  naturalExtranjero: /^\d{1,2}-NT-\d+-\d+$/,          // 3-NT-1-2345
+  naturalNacional:   /^(\d{1,2}|AV|PI|PA)-\d{1,5}-\d{1,6}$/, // 8-765-4321
+  naturalResidente:  /^(E|N|PE)-\d{1,2}-\d{1,6}$/,    // E-8-123456
 
-    // Persona Jurídica (tipoRuc = 2)
-    juridicaGobierno:  /^\d{1,2}-NT-\d{1,2}-\d{4,6}$/,        // ✅ 8-NT-1-10284, 8-NT-2-4866
-    juridicaExtranjera:/^(E|N|PE)-\d{1,2}-\d{4,7}$/,          // ✅ Extranjeros con formato E/N/PE
-    juridicaModerno:   /^\d{5,12}-[1-9]-\d{4}$/,              // 155699999-2-2023
-    juridicaAntiguo:   /^\d{3,8}-\d{1,4}-\d{3,8}$/,           // 12345-67-8910
-  });
+  // Persona Jurídica (tipoRuc = 2)
+  juridicaGobierno:  /^\d{1,2}NT-\d+-\d+$/,           // 8NT-0002-004249
+  juridicaExtranjera:/^\d{1,2}-NT-\d+-\d+$/,          // 3-NT-1-2345
+  juridicaModerno:   /^\d{5,12}-[1-9]-\d{4}$/,        // 155699999-2-2023
+  juridicaAntiguo:   /^\d{3,8}-\d{1,4}-\d{3,8}$/,     // 12345-67-8910
+});
 
   if (!ruc || typeof ruc !== 'string') {
-    return TIPO_CLIENTE.CONSUMIDOR_FINAL; // Fallback seguro
+    return TIPO_CLIENTE.CONSUMIDOR_FINAL;
   }
 
   const rucLimpio = ruc.trim().toUpperCase();
   const tipo = Number(tipoRuc);
 
-  // ---------------- PERSONA NATURAL (tipoRuc = 1) ----------------
+  // ---------------- PERSONA NATURAL ----------------
   if (tipo === 1) {
-    if (REGEX.naturalExtranjero.test(rucLimpio) || REGEX.naturalResidente.test(rucLimpio)) {
-      return TIPO_CLIENTE.EXTRANJERO; // "04"
+    if (REGEX.naturalExtranjero.test(rucLimpio)) {
+      return TIPO_CLIENTE.EXTRANJERO;
     }
-    if (REGEX.naturalNacional.test(rucLimpio)) {
-      return TIPO_CLIENTE.CONTRIBUYENTE; // "01"
+    if (REGEX.naturalNacional.test(rucLimpio) || REGEX.naturalResidente.test(rucLimpio)) {
+      return TIPO_CLIENTE.CONTRIBUYENTE;
     }
-    return TIPO_CLIENTE.CONSUMIDOR_FINAL; // "02" (Fallback si no coincide con nada)
+    return TIPO_CLIENTE.CONSUMIDOR_FINAL;
   }
 
-  // ---------------- PERSONA JURÍDICA (tipoRuc = 2) ----------------
+  // ---------------- PERSONA JURÍDICA ----------------
   if (tipo === 2) {
     if (REGEX.juridicaGobierno.test(rucLimpio)) {
-      return TIPO_CLIENTE.GOBIERNO; // "03" (¡Aquí cae 8-NT-1-10284!)
+      return TIPO_CLIENTE.GOBIERNO;
     }
     if (REGEX.juridicaExtranjera.test(rucLimpio)) {
-      return TIPO_CLIENTE.EXTRANJERO; // "04"
+      return TIPO_CLIENTE.EXTRANJERO;
     }
     if (REGEX.juridicaModerno.test(rucLimpio) || REGEX.juridicaAntiguo.test(rucLimpio)) {
-      return TIPO_CLIENTE.CONTRIBUYENTE; // "01"
+      return TIPO_CLIENTE.CONTRIBUYENTE;
     }
-    return TIPO_CLIENTE.CONSUMIDOR_FINAL; // "02" (Fallback)
+    return TIPO_CLIENTE.CONSUMIDOR_FINAL;
   }
 
-  // tipoRuc inválido o no reconocido
+  // tipoRuc inválido
   return TIPO_CLIENTE.CONSUMIDOR_FINAL;
 }
 
 // rucValidator.js
 // ═══════════════════════════════════════════════════════════════════
 // Valida que el RUC cumpla la estructura DGI y que coincida con el
-// tipoRuc declarado.
+// tipoRuc declarado. El RUC se recibe SIN Dígito Verificador.
 // ═══════════════════════════════════════════════════════════════════
 
 const REGEX_DGI = Object.freeze({
   naturalNacional:  /^(\d{1,2}|\d{1}N|AV|PI|PA)-\d{1,5}-\d{1,6}$/, // 8-765-4321
-  naturalResidente: /^(E|N|PE)-\d{1,2}-\d{4,7}$/,                  // ✅ E-8-123456, N-8-4567
+  naturalResidente: /^(E|N|PE)-\d{1,2}-\d{1,6}$/,                  // E-8-123456
   juridicaActual:   /^\d{5,12}-[1-9]-\d{4}$/,                      // 155699999-2-2023
   juridicaAntigua:  /^\d{3,8}-\d{1,4}-\d{3,8}$/,                   // 12345-67-8910
-  extranjera:       /^(E|N|PE)-\d{1,2}-\d{4,7}$/,                  // ✅ E-3-123-4567
-  gobierno:         /^\d{1,2}-NT-\d{1,2}-\d{4,6}$/,                // ✅ 8-NT-1-10284, 8-NT-2-4866
+  extranjera:       /^\d{1,2}-NT-\d+-\d+$/,                        // 3-NT-1-2345
+  gobierno:         /^\d{1,2}NT-\d+-\d+$/,                         // 8NT-0002-004249
 });
-
-/**
- * Valida si un RUC es estructuralmente válido para un tipoRuc dado.
- * @param {number|string} tipoRuc - 1 o 2
- * @param {string} ruc - El RUC a validar
- * @returns {boolean} true si es válido, false si no
- */
-function validarEstructuraRuc(tipoRuc, ruc) {
-  if (!ruc || typeof ruc !== 'string') return false;
-  
-  const rucLimpio = ruc.trim().toUpperCase();
-  const tipo = Number(tipoRuc);
-
-  if (tipo === 1) {
-    return REGEX_DGI.naturalNacional.test(rucLimpio) || 
-           REGEX_DGI.naturalResidente.test(rucLimpio) || 
-           REGEX_DGI.extranjera.test(rucLimpio);
-  }
-
-  if (tipo === 2) {
-    return REGEX_DGI.juridicaActual.test(rucLimpio) || 
-           REGEX_DGI.juridicaAntigua.test(rucLimpio) || 
-           REGEX_DGI.gobierno.test(rucLimpio) || 
-           REGEX_DGI.extranjera.test(rucLimpio);
-  }
-
-  return false;
-}
 
 /**
  * Valida estructura del RUC y coherencia con tipoRuc.
@@ -9157,34 +8255,6 @@ function validarEstructuraRuc(tipoRuc, ruc) {
  * @param {string} ruc - RUC sin DV (ej: "8-765-4321", "8NT-0002-004249")
  * @returns {boolean} true si el formato es válido Y coherente con tipoRuc
  */
-
-// ============================================================
-// Returns today / yesterday / month / year in UTC-5
-// Call it anywhere: const d = getDates();
-// ============================================================
-function getDates() {
-  const TIMEZONE = 'America/Panama'; // UTC-5 all year. Use 'America/New_York' if DST.
-
-  const todayStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIMEZONE,
-    year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date()); // "YYYY-MM-DD"
-
-  // yesterday = today - 1 day (DST-safe)
-  const [y, m, d] = todayStr.split('-').map(Number);
-  const yDate = new Date(Date.UTC(y, m - 1, d));
-  yDate.setUTCDate(yDate.getUTCDate() - 1);
-  const yesterdayStr = yDate.toISOString().slice(0, 10);
-
-  return {
-    todayStr,                                    // "2026-10-25"
-    yesterdayStr,                                // "2026-10-24"
-    currentMonthStr: todayStr.substring(0, 7),   // "2026-10"
-    currentYear: Number(todayStr.substring(0, 4)),
-    mesActual: Number(todayStr.substring(5, 7)), // 1 = Enero … 12 = Diciembre
-  };
-}
-
 function validarRucDgiDetalle(tipoRuc, ruc) {
   if (!ruc || typeof ruc !== 'string' || ruc.trim() === '') {
     return {
@@ -9282,353 +8352,5 @@ function validarRucDgiDetalle(tipoRuc, ruc) {
       rucNormalizado: rucLimpio
     };
   }
-}
-/**
- * Formats a value as a non-negative number with exactly 2 decimals.
- * Returns "0.00" for anything NaN / Infinity / negative.
- * Matches TheFactory's `N|1..9|2` contract for valorITBMS.
- */
-function fmtTax(v) {
-    const n = Number(v);
-    if (!Number.isFinite(n) || n < 0) return '0.00';
-    // Guard against "-0.00" sneaking out of toFixed
-    const r = n.toFixed(2);
-    return r === '-0.00' ? '0.00' : r;
-}
-/**
- * Returns a Panama-local timestamp as "YYYY-MM-DDTHH:mm:ss-05:00".
- * Panama is UTC-5 with no DST.
- */
-function formatPanamaDate(date = new Date()) {
-    // Shift the instant to Panama wall-clock time by subtracting 5h from UTC.
-    const panama = new Date(date.getTime() - 5 * 60 * 60 * 1000);
-
-    const yyyy = panama.getUTCFullYear();
-    const mm   = String(panama.getUTCMonth() + 1).padStart(2, '0');
-    const dd   = String(panama.getUTCDate()).padStart(2, '0');
-    const hh   = String(panama.getUTCHours()).padStart(2, '0');
-    const mi   = String(panama.getUTCMinutes()).padStart(2, '0');
-    const ss   = String(panama.getUTCSeconds()).padStart(2, '0');
-
-    return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}-05:00`;
-}
-async function convertirEnviarThefactory(nofactura,res,nocotizaUpper) {
-    try {
-        const nofacturaUpper = nofactura.toUpperCase();
-console.log("Obtener datos de mongo atlas factura en la funcion convertirEnviarTheFactory  ");
-        // 1. OBTENER DATOS DESDE ATLAS DB
-        const factura = await FacturaHead.findOne({ nofactura: nofacturaUpper });
-        if (!factura) return res.status(404).json({ success: false, message: 'Factura no encontrada' });
-console.log("Obtener datos de mongo atlas detallefactura ");
-        const detalles = await FacturaDetalle.find({ nofactura: nofacturaUpper });
-        if (!detalles || detalles.length === 0) return res.status(400).json({ success: false, message: 'La factura no tiene detalles' });
-console.log("Obtener datos de mongo atlas EmpresaConfig ");
-        const empresa = await EmpresaConfig.findOne({});
-        if (!empresa) return res.status(400).json({ success: false, message: 'Configuración de empresa no encontrada' });
-console.log("Obtener datos de mongo atlas Ubicacion ");
-        const tablaUbicacion = await Ubicacion.find({});
-        // 2. PREPARAR VARIABLES (Mapeo desde tu Schema de Mongoose)
-        const escapeXml = (unsafe) => {
-            if (!unsafe) return '';
-            return String(unsafe).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-        };
-console.log("Preparando datos de factura en funcion ");
-const today = new Date().toISOString().slice(0, 10);
-        const wkimptocontrol = factura.impuesto || 0;
-        const fechaEmision = formatPanamaDate();
-        const fechaSalida =  formatPanamaDate();
-
-        let fenaturalezaop = factura.naturalezaoperacion || '01';
-        let fetipodocumento = factura.tipodocumento || '01';
-        let fetipoventa = factura.tipoventa || '1';
-        let fetipoclientefe = factura.tipoclientefe || '01';
-        let fetipocontribuyente = factura.tipocontribuyente || '1';
-        
-        let ferucprt = factura.ruccliente || '';
-        let fedigiverificaprt = factura.digitoverificadoruc || '';
-        let ferazonsocialprt = factura.razonsocial || '';
-        let fedireccionprt = factura.direccioncontribuyente || '';
-        let feemailprt = factura.correocliefe || '';
-        
-        // Reemplazo de variable global gcorreo2
-        let fenundocfiscal = factura.nofactura;
-        var fetiempopago = "";
-        var condicionventatmp = factura.condiciones; 
-        if (condicionventatmp !== null){
-         fetiempopago = condicionventatmp;
-        }
-        var feubicacion = "8-8-6"; var feprovincia = "PANAMA"; var fedistrito = "PANAMA"; var fecorregimiento = "BETHANIA";
-        if (fetipoclientefe === "03") {
-            feubicacion = factura.ubicacionid || feubicacion;
-            const ubi = tablaUbicacion.find(u => u.ubicacionid === feubicacion);
-            if (ubi) { feprovincia = ubi.provincia; fedistrito = ubi.distrito; fecorregimiento = ubi.corregimiento; }
-        }
-
-        let fesucursalemisor = empresa.codigosucemisor || "001";
-        let fetokenempresa = (empresa.tokenempresa || "").trim();
-        let fetokenclave = (empresa.tokenclave || "").trim();
-console.log("Construyendo SOAP XML ");
-        // 3. CONSTRUIR XML SOAP (Sintaxis XML corregida)
-        let xmlniv1 = `
-<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/" xmlns:ser="http://schemas.datacontract.org/2004/07/Services.ObjComprobante.v1_0">
-<soapenv:Header/><soapenv:Body><tem:Enviar>
-<tem:tokenEmpresa>${fetokenempresa}</tem:tokenEmpresa>
-<tem:tokenPassword>${fetokenclave}</tem:tokenPassword>
-<tem:documento>
-<ser:codigoSucursalEmisor>${fesucursalemisor}</ser:codigoSucursalEmisor><ser:tipoSucursal>1</ser:tipoSucursal>
-<ser:datosTransaccion>
-<ser:tipoEmision>01</ser:tipoEmision><ser:tipoDocumento>${fetipodocumento}</ser:tipoDocumento>
-<ser:numeroDocumentoFiscal>${fenundocfiscal}</ser:numeroDocumentoFiscal><ser:puntoFacturacionFiscal>001</ser:puntoFacturacionFiscal>
-<ser:fechaEmision>${fechaEmision}</ser:fechaEmision><ser:fechaSalida>${fechaSalida}</ser:fechaSalida>
-<ser:naturalezaOperacion>${fenaturalezaop}</ser:naturalezaOperacion><ser:tipoOperacion>1</ser:tipoOperacion>
-<ser:destinoOperacion>1</ser:destinoOperacion><ser:formatoCAFE>1</ser:formatoCAFE>
-<ser:entregaCAFE>1</ser:entregaCAFE><ser:envioContenedor>1</ser:envioContenedor>
-<ser:procesoGeneracion>1</ser:procesoGeneracion><ser:tipoVenta>${fetipoventa}</ser:tipoVenta>
-<ser:informacionInteres>Informacion Interes</ser:informacionInteres>
-<ser:cliente>
-<ser:tipoClienteFE>${fetipoclientefe}</ser:tipoClienteFE><ser:tipoContribuyente>${fetipocontribuyente}</ser:tipoContribuyente>
-<ser:numeroRUC>${ferucprt}</ser:numeroRUC><ser:digitoVerificadorRUC>${fedigiverificaprt}</ser:digitoVerificadorRUC>
-<ser:razonSocial>${escapeXml(ferazonsocialprt)}</ser:razonSocial><ser:direccion>${escapeXml(fedireccionprt)}</ser:direccion>
-<ser:codigoUbicacion>${feubicacion}</ser:codigoUbicacion><ser:provincia>${feprovincia}</ser:provincia>
-<ser:distrito>${fedistrito}</ser:distrito><ser:corregimiento>${fecorregimiento}</ser:corregimiento>
-<ser:correoElectronico1>${feemailprt}</ser:correoElectronico1><ser:pais>PA</ser:pais>
-</ser:cliente></ser:datosTransaccion>`;
-
-        let xmlistseg = "\n<ser:listaItems>\n";
-        let xmlenviarlist = "";
-        let wtotalprecioneto = 0, wtotalitbms = 0, wtotalisc = 0, wtotaldescuento = 0, wtotaldefactura = 0;
-
-        console.log("Cargando detalle de factura al SOAP ");
-        for (let det of detalles) {
-            let wfechafabricafinal = det.fechafabricacion?.length > 5 ? det.fechafabricacion : new Date().toISOString().slice(0, 10);
-            let wfechaexpirafinal = det.fechaexpiracion?.length > 5 ? det.fechaexpiracion : new Date().toISOString().slice(0, 10);
-
-            let descpor = parseFloat(det.descuento || 0) / 100;
-            let wpreciowk = parseFloat(det.precio || 0);
-            let wcantidaditem = parseFloat(det.cantidad || 0);
-            let wimpuestoitem = parseFloat(det.impuesto1 || 0) / 100;
-            let wtasaisc = parseFloat(det.tasaisc || 0);
-            let wcodimpuesto1 = parseFloat(det.impuesto1 || 0);
-            let wcodimpuesto2 = parseFloat(det.impuesto2 || 0);
-            let wcodimpuesto3 = parseFloat(det.impuesto3 || 0);
-            let wcodtasaisc  = det.codtasaisc;
-
-            let wtasaitbms = "00";
-            if (wcodimpuesto1 !== 0) wtasaitbms = "01";
-            if (wcodimpuesto2 !== 0) wtasaitbms = "02";
-            if (wcodimpuesto3 !== 0) wtasaitbms = "03";
-
-            let wvalordesc = 0; let wprecioitem = wpreciowk * wcantidaditem;
-            if (descpor > 0) {
-                wvalordesc = wpreciowk * descpor;
-                wtotaldescuento += wvalordesc;
-                wprecioitem = (wpreciowk - wvalordesc) * wcantidaditem;
-            }
-            wtotalprecioneto += wprecioitem;
-
-            let wvalorimpuestoitem = 0;
-            if (wtasaitbms === "00" || wtasaitbms === "01") wvalorimpuestoitem = wprecioitem * wimpuestoitem;
-            wvalorimpuestoitem = parseFloat(wvalorimpuestoitem.toFixed(2));
-
-            if (parseFloat(wkimptocontrol) === 0) { wtasaitbms = "00"; wvalorimpuestoitem = 0; }
-            if (wtasaitbms === "01") wtotalitbms += parseFloat(wvalorimpuestoitem);
-
-            let wtotlinitem = wprecioitem;
-            if (wtasaitbms === "01") wtotlinitem += wvalorimpuestoitem;
-
-            let wpormayor = parseFloat(det.pormayor || 0);
-            if (det.detventa === "1" || det.detventa === 1) wpormayor = 1;
-            let wentrega = wpormayor * wcantidaditem;
-            wtotaldefactura += wtotlinitem;
-
-            xmlenviarlist += `<ser:item>
-<ser:descripcion>${escapeXml(det.descripcion)}  Empaque(${wentrega})</ser:descripcion>
-<ser:codigo>${escapeXml(det.codproducto)}</ser:codigo><ser:unidadMedida>und</ser:unidadMedida>
-<ser:cantidad>${wcantidaditem.toFixed(2)}</ser:cantidad><ser:fechaFabricacion>${wfechafabricafinal}</ser:fechaFabricacion>
-<ser:fechaCaducidad>${wfechaexpirafinal}</ser:fechaCaducidad>\n`;
-
-            if (fetipoclientefe === "03" && det.codigobienes) {
-                xmlenviarlist += `<ser:codigoCPBSAbrev>${det.codigobienes.substring(0, 2)}</ser:codigoCPBSAbrev>
-<ser:codigoCPBS>${det.codigobienes}</ser:codigoCPBS><ser:unidadMedidaCPBS>und</ser:unidadMedidaCPBS>\n`;
-            }
-
-            xmlenviarlist += `<ser:infoItem>modelo : ${escapeXml(det.modelo)}   ${escapeXml(det.acabados)}</ser:infoItem>
-<ser:precioUnitario>${wpreciowk.toFixed(2)}</ser:precioUnitario><ser:precioUnitarioDescuento>${wvalordesc.toFixed(2)}</ser:precioUnitarioDescuento>
-<ser:precioItem>${wprecioitem.toFixed(2)}</ser:precioItem><ser:valorTotal>${wtotlinitem.toFixed(2)}</ser:valorTotal>\n`;
-
-            let xmlenviartasa = "";
-
-if (wtasaitbms === "01" || wtasaitbms === "02" || wtasaitbms === "03") {
-    // Never emit a nonzero rate with a zero amount
-    const valorStr = fmtTax(wvalorimpuestoitem);
-    xmlenviartasa =
-        `<ser:tasaITBMS>${wtasaitbms}</ser:tasaITBMS>\n` +
-        `<ser:valorITBMS>${valorStr}</ser:valorITBMS>\n`;
-} else {
-    xmlenviartasa =
-        `<ser:tasaITBMS>00</ser:tasaITBMS>\n` +
-        `<ser:valorITBMS>0.00</ser:valorITBMS>\n`;
-}
-
-if (wcodtasaisc === "01" || wcodtasaisc === "02" || wcodtasaisc === "03" ||
-    wcodtasaisc === "04" || wcodtasaisc === "05" || wcodtasaisc === "06") {
-    const wvalorisc = Number(det.valorisc) || 0;
-    xmlenviartasa +=
-        `<ser:tasaISC>${wtasaisc}</ser:tasaISC>\n` +
-        `<ser:valorISC>${fmtTax(wvalorisc)}</ser:valorISC>\n`;
-    if (typeof wtotalisc !== 'undefined') wtotalisc += wvalorisc;
-}
-
-xmlenviarlist += xmlenviartasa + `</ser:item>\n`;
-        }
-
-        console.log("Viendo condiciones de pago ");
-
-       let xmlfinitems = `</ser:listaItems>`;
-        var fefechavenceplazo = "x";
-        var fecuotadepagocre = 0;
-        const formatYmd = date => date.toISOString().slice(0, 10);
-        var fechasistema = formatLocalYmd(new Date());
-        var s2x = 0;
-        var fevalorcuota = parseFloat(wtotaldefactura).toFixed(2);
-        var fevalorecibido = parseFloat(wtotaldefactura).toFixed(2);
-
-        if (factura.condiciones != "1") {
-            var addDays = (days) => {
-                var d = new Date();
-                d.setDate(d.getDate() + days);
-                return dayjs(d.toLocaleDateString("en-US"));
-            };
-            if (factura.condiciones == "2") {
-                fefechavenceplazo = addDays(30).format();
-                fecuotadepagocre = fevalorcuota;
-            } else if (factura.condiciones == "3") {
-                fefechavenceplazo = addDays(45).format();
-                fecuotadepagocre = fevalorcuota;
-            } else if (factura.condiciones == "4") {
-                fefechavenceplazo = addDays(60).format();
-                fecuotadepagocre = fevalorcuota;
-            } else if (factura.condiciones == "5") {
-                fefechavenceplazo = addDays(90).format();
-                fecuotadepagocre = fevalorcuota;
-            }
-        }
-console.log("Cargando Subtotales al SOAP ");
-        var xmltotal = `<ser:totalesSubTotales>
-<ser:totalPrecioNeto>${wtotalprecioneto.toFixed(2)}</ser:totalPrecioNeto>
-<ser:totalITBMS>${wtotalitbms.toFixed(2)}</ser:totalITBMS>
-<ser:totalMontoGravado>${wtotalitbms.toFixed(2)}</ser:totalMontoGravado>
-<ser:totalFactura>${wtotaldefactura.toFixed(2)}</ser:totalFactura><ser:totalValorRecibido>${wtotaldefactura.toFixed(2)}</ser:totalValorRecibido>
-<ser:tiempoPago>${fetiempopago}</ser:tiempoPago><ser:nroItems>${detalles.length}</ser:nroItems>
-<ser:totalTodosItems>${wtotaldefactura.toFixed(2)}</ser:totalTodosItems>
-<ser:listaFormaPago><ser:formaPago><ser:formaPagoFact>${factura.formapago || '01'}</ser:formaPagoFact>
-<ser:valorCuotaPagada>${wtotaldefactura.toFixed(2)}</ser:valorCuotaPagada></ser:formaPago></ser:listaFormaPago>\n`;
-
-        let xmlineareten = ""; let montoreten = 0;
-        if (factura.retenedor && factura.retenedor !== "0") {
-            let tasareten = ["1", "3"].includes(factura.retenedor) ? 100 : (["2", "4", "7"].includes(factura.retenedor) ? 50 : 0);
-            montoreten = wtotalitbms * (tasareten / 100);
-            xmlineareten = `<ser:retencion><ser:codigoRetencion>${factura.retenedor}</ser:codigoRetencion><ser:montoRetencion>${montoreten.toFixed(2)}</ser:montoRetencion></ser:retencion>\n`;
-        }
-
-        let xmltotcierre = `\n</ser:totalesSubTotales></tem:documento></tem:Enviar></soapenv:Body></soapenv:Envelope>`;
-        let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
-console.log("Ejecutar la llamada al SOAP");
-        // 4. EJECUTAR LLAMADA SOAP (CORREGIDO: La promesa ahora resuelve correctamente)
-      let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
-    
-    const soapResponse = await fetch(soapUrl, {
-        method: 'POST',
-        body: xmlenviar,
-        headers: {
-            'User-Agent': 'NODEJS-FETCH',
-            'Content-Type': 'text/xml;charset=utf-8',
-            'SOAPAction': 'http://tempuri.org/IService/Enviar'
-        }
-    });
-
-    console.log("Respuesta del SOAP  >>>>>>> ", soapResponse);
-
-    if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
-
-    const bodyXml = await soapResponse.text();
-    
-    const extractTag = (xml, tag) => {
-        const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
-        const match = xml.match(regex);
-        return match ? match[1].trim() : "";
-    };
-
-    const resultadoSOAP = {
-        cufeHandle: extractTag(bodyXml, "cufe"),
-        qrHandle: extractTag(bodyXml, "qr").replace(/amp;/g, ''),
-        codigoHandle: extractTag(bodyXml, "codigo"),
-        msgHandle: extractTag(bodyXml, "mensaje"),
-        fecharecepHandle: extractTag(bodyXml, "fechaRecepcionDGI"),
-        protocoloHandle: extractTag(bodyXml, "nroProtocoloAutorizacion")
-    };
-
-    // 4. VALIDAR, GUARDAR EN ATLAS DB Y RESPONDER A KOTLIN
-  if (resultadoSOAP.codigoHandle === "200") {
-    await FacturaHead.findByIdAndUpdate(
-        factura._id,
-        { $set: {
-            facturaelectronica: resultadoSOAP.cufeHandle,
-            facturaqr: resultadoSOAP.qrHandle,
-            fechadgiauto: resultadoSOAP.fecharecepHandle,
-            autorizandgi: resultadoSOAP.protocoloHandle,
-            estado: 'A',
-            fechaActualizacion: new Date().toISOString()
-        }},
-        { returnDocument: 'after' }
-    );
-
-    // ✅ opciones dentro del call (antes estaban afuera por un `,` mal puesto)
-    const cotizaActualizada = await CotizaHead.findOneAndUpdate(
-        { nocotiza: nocotizaUpper },
-        { $set: {
-            coticonvertido: "S",
-            activo: "A",
-            nofactura: nofacturaUpper,
-            fechaActualizacion: new Date().toISOString()
-        }},
-        { returnDocument: 'after' }
-    );
-
-    await descontarFolioPAC();
-
-    return {
-        status: 200,
-        body: {
-            success: true,
-            message: 'Factura electrónica aceptada por TheFactory',
-            data: cotizaActualizada   // ✅ ya NO es null → Kotlin lo acepta
-        }
-    };
-}   // Si TheFactory la rechaza
-       else {
-            // Si TheFactory la rechaza
-            await FacturaHead.findByIdAndUpdate(factura._id, { $set: { estado: 'Rechazada' }},
-                 { returnDocument: 'after' }
-            );
-            
-            // 🔹 REVERTIR INVENTARIO (Al ser rechazada, no se debe descontar nada)
-            for (const det of detalles) {
-                if (det.codproducto) {
-                    await Inventariosede.findOneAndUpdate(
-                        { idinventario: det.codproducto },
-                        { $inc: { cantidispo: (det.cantidad || 0) } 
-                    } // Sumamos lo que se había restado
-                    ),  { returnDocument: 'after' }
-                }
-            }
-            return { status: 400, body: { success: false, message: `Rechazada por TheFactory: ${resultadoSOAP.msgHandle}`,data: null } };
-        }
-        return;
-    }
- catch (error) {
-    console.error('❌ error en conversion en rutina creando factura en funcion enviar-Thefactory:', error);
-   return { status: 500, body: { success: false, message:  'Error interno funcion convertir cotizacion a factura  ', error: error.message ,data: null } };
-}
 }
 
