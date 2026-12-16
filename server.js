@@ -54,8 +54,20 @@ const upload = multer({
 // 🔥 CONEXIÓN A MONGODB ATLAS
 // ============================================================================
 mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ MongoDB Atlas conectado'))
-  .catch(err => console.error('❌ Error de conexión MongoDB:', err));
+  .then(async () => {
+    console.log('✅ MongoDB Atlas conectado');
+
+    // 👇 Ahora SÍ corre después de conectar
+    try {
+      await migrateSucursales();
+    } catch (err) {
+      console.error('❌ Error en migración (no bloquea el arranque):', err);
+    }
+  })
+  .catch(err => {
+    console.error('❌ Error de conexión MongoDB:', err);
+    process.exit(1);   // 👈 sin conexión, no tiene sentido arrancar
+  });
 
 // ============================================================================
 // 🔥 MODELOS
@@ -339,6 +351,7 @@ const facturaSchema = new mongoose.Schema({
     retenedor:{ type :String},
     montoretencion: { type : Number},
     codcliente:{type : String},
+    id_sucursal :{type : String},
     idglobalcorporp:{ type : String},
     globalnombre :{ type : String },
     tipoclientefe:{ type : String },
@@ -2647,7 +2660,7 @@ app.delete('/api/vendedor/:id', async (req, res) => {
 
 app.get('/api/inventarios', async (req, res) => {
   try {
-    const inventarios = await Inventariosede.find().sort({ inventarionombre : 1 });
+    const inventarios = await Inventariosede.find().sort({ createdAt: -1 });
     res.json({ success: true, message: 'Inventarios obtenidos', data: inventarios });
   } catch (error) {
     console.error('❌ Error GET /api/inventarios:', error);
@@ -2783,7 +2796,8 @@ app.delete('/api/inventarios/:id', async (req, res) => {
 app.get('/api/ventas/clientes', async (req, res) => {
 
  try {
-    const cliente = await Cliente.find({}).sort({ createdAt: -1, clientenombre : 1 });
+    const cliente = await Cliente.find({}).sort({ createdAt: -1 });
+   
     res.json({ success: true, message: 'Clientes obtenidos', data: cliente });
   } catch (error) {
     console.error('❌ Error GET /api/clientes:', error);
@@ -3235,55 +3249,60 @@ app.get('/api/ventas/clientes/:id', async (req, res) => {
   }
 });
 
+
 app.put('/api/ventas/clientes/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: 'ID inválido' });
+    if (!mongoose.Types.ObjectId.isValid(id))
+      return res.status(400).json({ success: false, message: 'ID inválido' });
+
     const updateData = { ...req.body };
-    var fechasistema = formatLocalYmd(new Date());
     delete updateData._id;
-    if (updateData.idcliente)
 
-       updateData.clientenombre = updateData.clientenombre.trim().toUpperCase();
-       updateData.idglobal = updateData.idglobal;
-       updateData.ruccliente = updateData.ruccliente;
-       updateData.digitoverificador = updateData.digitoverificador;
-       updateData.retenedor = updateData.retenedor.trim().toUpperCase();
-       updateData.dir1cliente = updateData.dir1cliente.trim().toUpperCase();
-       updateData.dir2cliente = updateData.dir2cliente.trim().toUpperCase();
-       updateData.emailcliente = updateData.emailcliente;
+    if (updateData.idcliente) {
+        updateData.clientenombre     = (updateData.clientenombre || '').trim().toUpperCase();
+        updateData.idglobal          = updateData.idglobal;
+        updateData.ruccliente        = updateData.ruccliente;
+        updateData.digitoverificador = updateData.digitoverificador;
+        updateData.retenedor         = (updateData.retenedor || '').trim().toUpperCase();
+        updateData.dir1cliente       = (updateData.dir1cliente || '').trim().toUpperCase();
+        updateData.dir2cliente       = (updateData.dir2cliente || '').trim().toUpperCase();
+        updateData.emailcliente      = updateData.emailcliente;
+        updateData.derpar            = (updateData.derpar || '').trim().toUpperCase();
+        updateData.telcliente        = updateData.telcliente;
+        updateData.faxcliente        = updateData.faxcliente;
+        updateData.webcliente        = updateData.webcliente;
+        updateData.tipocontribuyente = updateData.tipocontribuyente;
+        updateData.tipoclientefe     = updateData.tipoclientefe;
+        updateData.estadoctacliente  = (updateData.estadoctacliente || '').trim().toUpperCase();
+        updateData.limitecredcliente = updateData.limitecredcliente;
+        updateData.paiscliente       = (updateData.paiscliente || '').trim().toUpperCase();
+        updateData.provinciacliente  = updateData.provinciacliente;
+        updateData.clasecliente      = updateData.clasecliente;   // ✅ snake_case (igual que el request)
+        updateData.ciudadcliente     = updateData.ciudadcliente;
+        updateData.vendedorcliente   = updateData.vendedorcliente;
+        updateData.codigopreciocliente = updateData.codigopreciocliente;
+    }
 
-       updateData.derpar = updateData.derpar.trim().toUpperCase();
-       updateData.telcliente = updateData.telcliente;
-       updateData.faxcliente = updateData.faxcliente;
-       updateData.webcliente = updateData.webcliente;
-       updateData.tipocontribuyente = updateData.tipocontribuyente;
-       updateData.tipoclientefe = updateData.tipoclientefe;
-       updateData.estadoctacliente = updateData.estadoctacliente.trim().toUpperCase();
-       updateData.limitecredcliente = updateData.limitecredcliente;
-      
-      updateData.paiscliente = updateData.paiscliente.trim().toUpperCase();
-       updateData.provinciacliente = updateData.provinciacliente;
-       updateData.clasecliente = updateData.claseCliente;
-       updateData.ciudadcliente = updateData.ciudadcliente;
-       updateData.vendedorcliente = updateData.vendedorcliente;
-       updateData.codigopreciocliente = updateData.codigopreciocliente;
-       updateData.estadoctacliente = updateData.estadoctacliente.trim().toUpperCase();
+    // Sucursales — ya viene con snake_case del frontend
+    if (req.body.sucursales && Array.isArray(req.body.sucursales)) {
+        updateData.sucursales = req.body.sucursales;
+    }
 
-        // ✅ 3. ADD THIS BLOCK TO CAPTURE THE SUBSIDIARIES ARRAY
-        if (req.body.sucursales && Array.isArray(req.body.sucursales)) {
-            updateData.sucursales = req.body.sucursales;
-        }
-        const actualizado = await Cliente.findByIdAndUpdate(id, updateData, { returnDocument: 'after', runValidators: true });
-    if (!actualizado) return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+    const actualizado = await Cliente.findByIdAndUpdate(
+        id, updateData, { returnDocument: 'after', runValidators: true }
+    );
+    if (!actualizado)
+        return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+
     res.json({ success: true, message: '✅ Cliente actualizado exitosamente', data: actualizado });
   } catch (error) {
     console.error('❌ Error PUT /api/ventas/clientes/:id:', error);
-    if (error.code === 11000) return res.status(409).json({ success: false, message: '❌ El ID de cliente ya está registrado' });
+    if (error.code === 11000)
+      return res.status(409).json({ success: false, message: '❌ El ID de cliente ya está registrado' });
     res.status(500).json({ success: false, message: 'Error al actualizar cliente', error: error.message });
   }
 });
-
 
 
 app.delete('/api/ventas/clientes/:id', async (req, res) => {
@@ -3353,7 +3372,7 @@ app.get("/api/ventas/cotizaciones/head", async (req, res) => {
 
     console.log("[GET /api/ventas/cotizaciones/head] query =", JSON.stringify(query));
 
-    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1, nocotiza : 1 });
+    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1 });
 
     console.log(`[GET /api/ventas/cotizaciones/head] → ${cotizaciones.length} record(s)`);
 
@@ -4325,7 +4344,7 @@ app.get("/api/ventas/facturas/head", async (req, res) => {
       query.fechafactura = { $lte: fechaFinal };
     }
 
-    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1, nofactura : -1 });
+    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1 });
     
     res.json({
       success: true,
@@ -4415,11 +4434,18 @@ console.log("Cabecera de factura creada exitosamente ");
 
 app.get('/api/ventas/facturas/head', async (req, res) => {
     try {
-        const { nofactura, codcliente } = req.query;
+         const { nofactura, codcliente, fechaInicial, fechaFinal } = req.query;
+        const filters = {};
         if (nofactura) filters.nofactura = nofactura;
-        if (codcliente) filters.codcliente = codcliente;
-        const facturas = await FacturaHead.find({}).sort({ fechafactura: -1, nofactura: -1 }).limit(100);
-        res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
+         if (codcliente) filters.codcliente = codcliente;
+          if (fechaInicial && fechaFinal) {
+            filters.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
+        }
+        const facturas = await FacturaHead
+            .find(filters)
+            .sort({ fechafactura: -1, nofactura: -1 })
+            .limit(500);
+            res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
     } catch (error) {
         console.error('❌ Error GET /api/ventas/facturas/head:', error);
         res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
@@ -4743,7 +4769,79 @@ app.get('/api/ventas/reporte/ventas-por-cliente', async (req, res) => {
     }
 });
 
+// ============================================================================
+// 🔹 FACTURAS SIN SUCURSAL (para backfill)
+// ============================================================================
+app.get('/api/ventas/facturas/head/sin-sucursal', async (req, res) => {
+    try {
+        const { fechaInicial, fechaFinal } = req.query;
 
+        const filtro = {
+            $or: [
+                { id_sucursal: { $exists: false } },
+                { id_sucursal: null },
+                { id_sucursal: "" }
+            ]
+        };
+
+        if (fechaInicial && fechaFinal) {
+            filtro.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
+        }
+
+        const facturas = await FacturaHead
+            .find(filtro)
+            .sort({ fechafactura: -1, nofactura: -1 })
+            .limit(500);
+
+        res.json({
+            success: true,
+            message: `${facturas.length} factura(s) sin sucursal`,
+            data: facturas
+        });
+    } catch (error) {
+        console.error('❌ GET /api/ventas/facturas/head/sin-sucursal:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ============================================================================
+// 🔹 ACTUALIZAR SOLO id_sucursal DE UNA FACTURA
+// ============================================================================
+app.patch('/api/ventas/facturas/head/:nofactura/sucursal', async (req, res) => {
+    try {
+        const { nofactura } = req.params;
+        const { idSucursal } = req.body || {};
+
+        if (!idSucursal || !String(idSucursal).trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'idSucursal es obligatorio'
+            });
+        }
+
+        const factura = await FacturaHead.findOneAndUpdate(
+            { nofactura },
+            { $set: { id_sucursal: String(idSucursal).trim() } },
+            { new: true }
+        );
+
+        if (!factura) {
+            return res.status(404).json({
+                success: false,
+                message: `Factura ${nofactura} no encontrada`
+            });
+        }
+
+        res.json({
+            success: true,
+            message: 'Sucursal actualizada correctamente',
+            data: factura
+        });
+    } catch (error) {
+        console.error('❌ PATCH /api/ventas/facturas/head/:nofactura/sucursal:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
 // ============================================================================
 // 🔹 RUTAS: CUENTAS POR COBRAR (CXC)
 // ============================================================================
@@ -8921,6 +9019,49 @@ app.listen(PORT, () => {
 // ============================================================================
 // 🔹 HELPER: FORMATO DE FECHA ESTRICTO PARA PANAMÁ (UTC-5) - VERSIÓN INFALIBLE
 // ============================================================================
+// ============================================================================
+// 🔄 MIGRACIÓN: esPrincipal (camel) → es_principal (snake)
+//    Usa operaciones raw de Mongo para bypassar el strict mode de Mongoose.
+// ============================================================================
+async function migrateSucursales() {
+    try {
+        const collection = Cliente.collection;
+        const cursor = collection.find({ "sucursales.esPrincipal": { $exists: true } });
+
+        let count = 0;
+        while (await cursor.hasNext()) {
+            const doc = await cursor.next();
+            if (!doc.sucursales || !Array.isArray(doc.sucursales)) continue;
+
+            const sucursalesNuevas = doc.sucursales.map(s => ({
+                id_sucursal:        s.id_sucursal        || '',
+                nombre_sucursal:    s.nombre_sucursal    || '',
+                direccion_sucursal: s.direccion_sucursal || '',
+                telefono_sucursal:  s.telefono_sucursal  || '',
+                email_sucursal:     s.email_sucursal     || '',
+                ruc_nit_sucursal:   s.ruc_nit_sucursal   || '',
+                contacto:           s.contacto           || '',
+                es_principal:       s.es_principal ?? s.esPrincipal ?? false
+            }));
+
+            await collection.updateOne(
+                { _id: doc._id },
+                { $set: { sucursales: sucursalesNuevas } }
+            );
+            count++;
+        }
+
+        console.log(count > 0
+            ? `✅ Migración: ${count} cliente(s) migrado(s)`
+            : '✅ Migración: nada por hacer');
+        return count;
+    } catch (error) {
+        console.error('❌ Error en migrateSucursales:', error);
+        throw error;
+    }
+} 
+
+
 function getPanamaISODate(dateInput = new Date()) {
     const d = new Date(dateInput);
     
