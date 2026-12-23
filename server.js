@@ -1202,7 +1202,7 @@ app.get("/api/health", async (req, res) => {
     await mongoose.connection.db.admin().ping();
     res.json({ 
       status: "ok", 
-      message: "Servidor ERP Bipymes y MongoDB activos", 
+      message: "Servidor ERP BYDBUS y MongoDB activos", 
       timestamp: new Date().toISOString() 
     });
   } catch (error) {
