@@ -1196,8 +1196,23 @@ app.delete("/api/empresa/:id", async (req, res) => {
   }
 });
 
-app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", message: "Servidor ERP Bipymes funcionando", timestamp: new Date().toISOString() });
+app.get("/api/health", async (req, res) => {
+  try {
+    // This lightweight ping keeps MongoDB Atlas from going to sleep
+    await mongoose.connection.db.admin().ping();
+    res.json({ 
+      status: "ok", 
+      message: "Servidor ERP Bipymes y MongoDB activos", 
+      timestamp: new Date().toISOString() 
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      status: "error", 
+      message: "Fallo en la conexión a la base de datos", 
+      error: error.message,
+      timestamp: new Date().toISOString() 
+    });
+  }
 });
 
 // ============================================================================
