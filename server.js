@@ -2854,7 +2854,7 @@ app.post('/api/ventas/clientes/buscaruc', async (req, res) => {
 </soapenv:Envelope>`;
 
 console.log("******  Llamando al SOAP de THEFACTORY ")
-        const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        const soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmllinea,
@@ -5975,7 +5975,7 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
         // 4. EJECUTAR LLAMADA SOAP (CON TIMEOUT DE 120s PARA EVITAR HEADERS TIMEOUT)
-        let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         
         const controller = new AbortController();
         timeoutId = setTimeout(() => controller.abort(), 120000); // 120 segundos
@@ -6365,7 +6365,7 @@ let xmlanular   = `
         </soapenv:Body>
      </soapenv:Envelope>`;
 
-        const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        const soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmlanular,
@@ -7048,7 +7048,7 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
      
 
      // 7. EJECUTAR LLAMADA SOAP
-     let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+     let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
      const soapResponse = await fetch(soapUrl, {
          method: 'POST',
          body: xmlenviar,
@@ -7645,7 +7645,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
         // 7. EJECUTAR LLAMADA SOAP
-        let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmlenviar,
@@ -9788,7 +9788,7 @@ console.log("Cargando Subtotales al SOAP ");
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 console.log("Ejecutar la llamada al SOAP");
         // 4. EJECUTAR LLAMADA SOAP (CORREGIDO: La promesa ahora resuelve correctamente)
-      let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+      let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
     
     const soapResponse = await fetch(soapUrl, {
         method: 'POST',
