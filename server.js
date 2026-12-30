@@ -19,6 +19,7 @@ const CONDICIONES_DIAS = {
 const Inventariosede = require('./controllers/InventoryItemschema'); 
 const Cliente = require('./controllers/Clienteschema'); 
 const Adicional = require('./controllers/Adicionalschema');
+
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true })); 
@@ -39,7 +40,8 @@ app.use((err, req, res, next) => {
     });
 });
 
-// Configuración
+// Configuración 
+// 🔍 DEBUG TEMPORAL - Eliminar después de probar
 const ITBMS_PORCENTAJE = parseFloat(process.env.COTIZACION_PORCENTAJE_ITBMS) || 7;
 const VALIDEZ_DEFAULT = parseInt(process.env.COTIZACION_DIAS_VALIDEZ_DEFAULT) || 5;
 const CLIENTE_LIMIT = parseInt(process.env.CLIENTE_BUSQUEDA_LIMIT) || 200;
@@ -68,7 +70,6 @@ mongoose.connect(process.env.MONGO_URI)
     console.error('❌ Error de conexión MongoDB:', err);
     process.exit(1);   // 👈 sin conexión, no tiene sentido arrancar
   });
-
 // ============================================================================
 // 🔥 MODELOS
 // ============================================================================
@@ -1202,7 +1203,7 @@ app.get("/api/health", async (req, res) => {
     await mongoose.connection.db.admin().ping();
     res.json({ 
       status: "ok", 
-      message: "Servidor ERP BYDBUS y MongoDB activos", 
+      message: "Servidor ERP Bipymes y MongoDB activos", 
       timestamp: new Date().toISOString() 
     });
   } catch (error) {
@@ -2676,7 +2677,7 @@ app.delete('/api/vendedor/:id', async (req, res) => {
 
 app.get('/api/inventarios', async (req, res) => {
   try {
-    const inventarios = await Inventariosede.find().sort({ createdAt: -1 });
+    const inventarios = await Inventariosede.find().sort({ inventarionombre: 1 });
     res.json({ success: true, message: 'Inventarios obtenidos', data: inventarios });
   } catch (error) {
     console.error('❌ Error GET /api/inventarios:', error);
@@ -2812,7 +2813,7 @@ app.delete('/api/inventarios/:id', async (req, res) => {
 app.get('/api/ventas/clientes', async (req, res) => {
 
  try {
-    const cliente = await Cliente.find({}).sort({ createdAt: -1 });
+    const cliente = await Cliente.find({}).sort({ createdAt: -1, clientenombre : 1 });
    
     res.json({ success: true, message: 'Clientes obtenidos', data: cliente });
   } catch (error) {
@@ -2822,6 +2823,7 @@ app.get('/api/ventas/clientes', async (req, res) => {
 
 });
 
+// En tu archivo de rutas (ej: routes/ventas.js o clientes.js)
 // En tu archivo de rutas (ej: routes/ventas.js o clientes.js)
 app.post('/api/ventas/clientes/buscaruc', async (req, res) => {
     try {
@@ -2852,7 +2854,7 @@ app.post('/api/ventas/clientes/buscaruc', async (req, res) => {
 </soapenv:Envelope>`;
 
 console.log("******  Llamando al SOAP de THEFACTORY ")
-        const soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmllinea,
@@ -2866,10 +2868,24 @@ console.log("******  Llamando al SOAP de THEFACTORY ")
         if (!soapResponse.ok) throw new Error(`SOAP failed with status ${soapResponse.status}`);
         const bodyXml = await soapResponse.text();
         const extractTag = (xml, tag) => {
-            const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
-            const match = xml.match(regex);
-            return match ? match[1].trim() : "";
-        };
+    const regex = new RegExp(`<a?:${tag}>([\\s\\S]*?)</a?:${tag}>`, 'i');
+    const match = xml.match(regex);
+    if (!match) return "";
+    
+    let rawValue = match[1].trim();
+    
+    // ✅ Decodificar entidades XML a caracteres reales
+    rawValue = rawValue
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#39;/g, "'")
+        .replace(/&nbsp;/g, ' ');
+    
+    return rawValue;
+};
 
         console.log("SAOP Respondio ");
         const codigoHandle = extractTag(bodyXml, "codigo");
@@ -2898,16 +2914,24 @@ console.log("******  Llamando al SOAP de THEFACTORY ")
         var digitorenovado = resultadoSOAP.resdv;
         if (resultadoSOAP.resdv.length == 1){
            digitorenovado = "0"+ resultadoSOAP.resdv;
-        }
+        } 
+        // ✅ Limpiar formato extraño de "S. ,A," → "S.A."
+let razonSocialLimpia = resultadoSOAP.resrazonSocial;
+razonSocialLimpia = razonSocialLimpia
+    .replace(/S\.\s*,\s*A\s*,/gi, 'S.A.')   // "S. ,A," → "S.A."
+    .replace(/S\.\s*A\.\s*,/gi, 'S.A.')     // "S. A. ," → "S.A."
+    .replace(/,\s*S\.\s*A\./gi, ' S.A.')    // ", S.A." → " S.A."
+    .replace(/\s{2,}/g, ' ')                // Múltiples espacios → uno solo
+    .trim();
         console.log(" Respuesta Tipocontribuyente  ",resultadoSOAP.restiporuc);
         console.log(" Respuesta RucCliente ",resultadoSOAP.resruc);
         console.log(" Respuesta Message   ",resultadoSOAP.msgHandle);
         console.log(" Respuesta DigitoVerificador  ",digitorenovado);
-        console.log(" Respuesta RazonSocial   ",resultadoSOAP.resrazonSocial);
+        console.log(" Respuesta RazonSocial   ",razonSocialLimpia);
         console.log(" Respuesta Proceso   ",resultadoSOAP.resproceso);
         
         // Validación adicional por si la razón social viene vacía
-        if (!resultadoSOAP.resrazonSocial || resultadoSOAP.resrazonSocial === "") {
+        if (!razonSocialLimpia || razonSocialLimpia === "") {
             return res.status(200).json({
                 success: false,
                 code: 102,
@@ -2922,7 +2946,7 @@ var tipoclienteferetorno = determinarTipoCliente(resultadoSOAP.restiporuc, resul
             code: 200,
             message: "RUC encontrado exitosamente",
             data: {
-                nombre: resultadoSOAP.resrazonSocial,
+                nombre: razonSocialLimpia,
                 dv: digitorenovado,
                 tipoRuc: resultadoSOAP.restiporuc || tipocontri,
                 tipoidentifica : tipoclienteferetorno
@@ -3264,8 +3288,6 @@ app.get('/api/ventas/clientes/:id', async (req, res) => {
     res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
   }
 });
-
-
 app.put('/api/ventas/clientes/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -3319,6 +3341,7 @@ app.put('/api/ventas/clientes/:id', async (req, res) => {
     res.status(500).json({ success: false, message: 'Error al actualizar cliente', error: error.message });
   }
 });
+
 
 
 app.delete('/api/ventas/clientes/:id', async (req, res) => {
@@ -3388,7 +3411,7 @@ app.get("/api/ventas/cotizaciones/head", async (req, res) => {
 
     console.log("[GET /api/ventas/cotizaciones/head] query =", JSON.stringify(query));
 
-    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1 });
+    const cotizaciones = await CotizaHead.find(query).sort({ fechacotiza: -1, nocotiza : 1 });
 
     console.log(`[GET /api/ventas/cotizaciones/head] → ${cotizaciones.length} record(s)`);
 
@@ -3760,6 +3783,7 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
             fechavencimiento: cotiza.fechavencimiento || fechasistema,
             fechainicial: fechasistema,
             fechafinal: fechasistema,
+            id_sucursal : cotiza.id_sucursal || '',
             procesoalquiler: '',
             fechaEmision: formatPanamaDate(),
             fechaSalida: formatPanamaDate(),
@@ -3767,7 +3791,6 @@ console.log(`✅ [Paso 3 Éxito] Nuevo número de factura generado: "${nofactura
             retenedor: cotiza.retenedor || '0',
             montoretencion: parseFloat(cotiza.montoretenido) || 0,
             codcliente: cotiza.codcliente || '',
-            id_sucursal : cotiza.id_sucursal || '',
             idglobalcorporp: '0000',
             globalnombre: '',
             tipoclientefe: cotiza.tipoclientefe || '01',
@@ -4362,7 +4385,7 @@ app.get("/api/ventas/facturas/head", async (req, res) => {
       query.fechafactura = { $lte: fechaFinal };
     }
 
-    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1 });
+    const facturas = await FacturaHead.find(query).sort({ fechafactura: -1, nofactura : -1 });
     
     res.json({
       success: true,
@@ -4452,18 +4475,11 @@ console.log("Cabecera de factura creada exitosamente ");
 
 app.get('/api/ventas/facturas/head', async (req, res) => {
     try {
-         const { nofactura, codcliente, fechaInicial, fechaFinal } = req.query;
-        const filters = {};
+        const { nofactura, codcliente } = req.query;
         if (nofactura) filters.nofactura = nofactura;
-         if (codcliente) filters.codcliente = codcliente;
-          if (fechaInicial && fechaFinal) {
-            filters.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
-        }
-        const facturas = await FacturaHead
-            .find(filters)
-            .sort({ fechafactura: -1, nofactura: -1 })
-            .limit(500);
-            res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
+        if (codcliente) filters.codcliente = codcliente;
+        const facturas = await FacturaHead.find({}).sort({ fechafactura: -1, nofactura: -1 }).limit(100);
+        res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
     } catch (error) {
         console.error('❌ Error GET /api/ventas/facturas/head:', error);
         res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
@@ -6087,7 +6103,6 @@ app.post('/api/ventas/facturas/enviar-Thefactory/:nofactura', async (req, res) =
     }
 });
 //
-
 app.post('/api/ventas/notascredito/completa', async (req, res) => {
     try {
         const { head, detalles, tipoNota, montoTotal } = req.body;
@@ -6149,18 +6164,23 @@ await EmpresaConfig.findByIdAndUpdate(empresa._id, {
 // ───────── LISTAR FACTURAS ─────────
 app.get('/api/ventas/facturas/head', async (req, res) => {
     try {
-        const { nofactura, codcliente } = req.query;
-        let filters = { estado: { $ne: " " } };
-        if (nofactura) filters.nofactura = { $regex: nofactura, $options: 'i' };
-        if (codcliente) filters.codcliente = codcliente;
-        const facturas = await FacturaHead.find(filters).sort({ fechafactura: -1, nofactura: -1 }).limit(100);
-        res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
+         const { nofactura, codcliente, fechaInicial, fechaFinal } = req.query;
+        const filters = {};
+        if (nofactura) filters.nofactura = nofactura;
+         if (codcliente) filters.codcliente = codcliente;
+          if (fechaInicial && fechaFinal) {
+            filters.fechafactura = { $gte: fechaInicial, $lte: fechaFinal };
+        }
+        const facturas = await FacturaHead
+            .find(filters)
+            .sort({ fechafactura: -1, nofactura: -1 })
+            .limit(500);
+            res.json({ success: true, message: `${facturas.length} factura(s) encontrada(s)`, data: facturas });
     } catch (error) {
         console.error('❌ Error GET /api/ventas/facturas/head:', error);
         res.status(500).json({ success: false, message: 'Error del servidor', error: error.message });
     }
 });
-
 // ───────── CREAR CABECERA DE FACTURA ─────────
 
 
@@ -6345,7 +6365,7 @@ let xmlanular   = `
         </soapenv:Body>
      </soapenv:Envelope>`;
 
-        const soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        const soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmlanular,
@@ -7028,7 +7048,7 @@ console.log(`🔍 [Paso 11] Cierre de los comandos del Soap de enviar la nota de
      
 
      // 7. EJECUTAR LLAMADA SOAP
-     let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+     let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
      const soapResponse = await fetch(soapUrl, {
          method: 'POST',
          body: xmlenviar,
@@ -7625,7 +7645,7 @@ const fetipodocumento = tipoNota === "1" ? "05" : "07";
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 
         // 7. EJECUTAR LLAMADA SOAP
-        let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+        let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
         const soapResponse = await fetch(soapUrl, {
             method: 'POST',
             body: xmlenviar,
@@ -9010,6 +9030,44 @@ app.get('/api/reportes/itbms', async (req, res) => {
   });
 });
 
+// ========================================================================
+// 1. MIDDLEWARE DE SEGURIDAD (Agrégalo ANTES de la ruta)
+// ========================================================================
+const verifySecret = (req, res, next) => {
+    const secretEnviado = req.headers['x-backup-secret'];
+    const secretEsperado = process.env.BACKUP_API_SECRET;
+
+     require('dotenv').config();
+
+
+    if (secretEnviado === secretEsperado && secretEsperado !== undefined) {
+        console.log("✅ [DEBUG BACKUP] ¡Claves coinciden! Acceso permitido.");
+        next();
+    } else {
+        console.error("❌ [DEBUG BACKUP] ¡Claves NO coinciden o faltan!");
+        res.status(403).json({ 
+            success: false, 
+            error: 'No autorizado: Clave secreta inválida o faltante' 
+        });
+    }
+};
+//---//
+app.post('/api/backup/ondemanda', verifySecret, async (req, res) => {
+    // Responder inmediatamente (202 Accepted) para que la app Android no se quede congelada esperando
+    res.status(202).json({ 
+        success: true, 
+        message: 'Respaldo iniciado. El archivo se subirá a Dropbox en breve.' 
+    });
+const { performBackup } = require('./controllers/backupatlas');
+    // Ejecutar el respaldo en segundo plano
+    try {
+        const result = await performBackup();
+        console.log('[BACKUP API] Completado:', result);
+    } catch (error) {
+        console.error('[BACKUP API] Falló:', error.message);
+    }
+});
+
 // ============================================================================
 // 🔥 INICIALIZACIÓN DEL SERVIDOR
 // ============================================================================
@@ -9067,6 +9125,8 @@ app.listen(PORT, () => {
 // ============================================================================
 // 🔹 HELPER: FORMATO DE FECHA ESTRICTO PARA PANAMÁ (UTC-5) - VERSIÓN INFALIBLE
 // ============================================================================
+//
+//
 // ============================================================================
 // 🔄 MIGRACIÓN: esPrincipal (camel) → es_principal (snake)
 //    Usa operaciones raw de Mongo para bypassar el strict mode de Mongoose.
@@ -9107,7 +9167,7 @@ async function migrateSucursales() {
         console.error('❌ Error en migrateSucursales:', error);
         throw error;
     }
-} 
+}
 
 
 function getPanamaISODate(dateInput = new Date()) {
@@ -9728,7 +9788,7 @@ console.log("Cargando Subtotales al SOAP ");
         let xmlenviar = xmlniv1 + xmlistseg + xmlenviarlist + `</ser:listaItems>` + xmltotal + xmlineareten + xmltotcierre;
 console.log("Ejecutar la llamada al SOAP");
         // 4. EJECUTAR LLAMADA SOAP (CORREGIDO: La promesa ahora resuelve correctamente)
-      let soapUrl = 'https://emision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
+      let soapUrl = 'https://demoemision.thefactoryhka.com.pa/ws/obj/v1.0/Service.svc';
     
     const soapResponse = await fetch(soapUrl, {
         method: 'POST',
